@@ -12,7 +12,7 @@ App personal para ver secuencias de imágenes satelitales GOES-19 de SENAMHI, po
 - Zoom y paneo `1x–5x` en el visor (pinza de 2 dedos, arrastre, doble toque, rueda del mouse), también mientras se reproduce.
 - Reiniciar: recalcula la ventana con la hora UTC actual, reconsulta los slots faltantes y salta al último frame.
 - Buscar fecha: fecha + hora de fin (hora Perú, pasos de 10 min); muestra las 24 h o 3 h anteriores. Hasta 30 días atrás.
-- Exportar GIF: 640×525, 3 fps, fecha/hora Perú impresa. Con zoom permite exportar el cuadro completo o la vista actual (recortada desde la imagen original). En Android guarda en Galería (álbum `GOES-19`) y abre la hoja de compartir; en web descarga el archivo.
+- Exportar GIF: 640×525, 3 fps, fecha/hora Perú impresa. Con zoom permite exportar el cuadro completo o la vista actual (recortada desde la imagen original). En Android escribe un archivo temporal en caché, lo guarda en Galería (álbum `GOES-19`) y abre la hoja de compartir; si falla Galería, cae a Documentos. En web usa Web Share si el navegador lo permite y, si no, descarga el archivo.
 - Tema Automático / Claro / Oscuro con estética iOS. Recuerda producto, modo, tema y velocidad.
 - Caché en IndexedDB con límite de 300 MB (LRU).
 

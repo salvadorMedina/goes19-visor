@@ -1,6 +1,10 @@
 import { Capacitor } from '@capacitor/core';
 
-export type SaveGifResult = 'gallery' | 'download';
+export type SaveGifResult =
+  | { status: 'saved'; target: 'gallery' | 'browser' | 'documents' }
+  | { status: 'shared' }
+  | { status: 'cancelled' }
+  | { status: 'failed' };
 
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -29,72 +33,136 @@ export function isNativeAndroid(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 }
 
-async function saveNative(blob: Blob, filename: string): Promise<SaveGifResult> {
-  const base64 = await blobToBase64(blob);
-  let result: SaveGifResult = 'gallery';
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError'
+  );
+}
 
-  try {
-    const { Media } = await import('@capacitor-community/media');
-    let albumIdentifier: string | undefined;
-    try {
-      let albums = await Media.getAlbums();
-      let album = albums.albums.find((item) => item.name === 'GOES-19');
-      if (!album) {
-        try {
-          await Media.createAlbum({ name: 'GOES-19' });
-        } catch {
-          // puede existir ya
-        }
-        albums = await Media.getAlbums();
-        album = albums.albums.find((item) => item.name === 'GOES-19');
+function isShareCancel(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return /cancel/i.test(message);
+}
+
+/** Web: Web Share con archivo si el navegador lo permite; si no, descarga directa. */
+async function saveWeb(blob: Blob, filename: string): Promise<SaveGifResult> {
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    const file = new File([blob], filename, { type: blob.type || 'image/gif' });
+    let canShareFiles = true;
+    if (typeof navigator.canShare === 'function') {
+      try {
+        canShareFiles = navigator.canShare({ files: [file] });
+      } catch {
+        canShareFiles = false;
       }
-      albumIdentifier = album?.identifier;
-    } catch {
-      // sin identificador de álbum: se guarda en el rollo general
     }
-    await Media.savePhoto({
-      path: `data:image/gif;base64,${base64}`,
-      albumIdentifier,
-      fileName: filename.replace(/\.gif$/i, ''),
-    });
+    if (canShareFiles) {
+      try {
+        await navigator.share({ files: [file], title: filename });
+        return { status: 'shared' };
+      } catch (error) {
+        if (isAbortError(error)) return { status: 'cancelled' };
+        // NotAllowedError (sin activación de usuario) u otro: se descarga el archivo.
+      }
+    }
+  }
+  downloadBlob(blob, filename);
+  return { status: 'saved', target: 'browser' };
+}
+
+/**
+ * Android: un solo archivo temporal en caché (base64 una sola vez).
+ * Galería (álbum GOES-19) recibe la ruta local; si falla, se guarda en Documentos;
+ * luego se abre la hoja de compartir con el mismo archivo.
+ */
+async function saveNative(blob: Blob, filename: string): Promise<SaveGifResult> {
+  let base64: string;
+  try {
+    base64 = await blobToBase64(blob);
   } catch {
-    result = 'download';
+    return { status: 'failed' };
   }
 
+  const { Filesystem, Directory } = await import('@capacitor/filesystem');
+
+  let cacheUri: string | null = null;
   try {
-    const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    const { Share } = await import('@capacitor/share');
     const written = await Filesystem.writeFile({
       path: filename,
       data: base64,
       directory: Directory.Cache,
     });
-    if (result === 'download') {
-      try {
-        await Filesystem.writeFile({
-          path: filename,
-          data: base64,
-          directory: Directory.Documents,
-        });
-      } catch {
-        // sin acceso a Documentos: al menos queda la copia en caché para compartir
-      }
-    }
-    try {
-      await Share.share({ title: 'GOES-19', text: filename, files: [written.uri] });
-    } catch {
-      // el usuario canceló la hoja de compartir; el GIF ya quedó guardado
-    }
+    cacheUri = written.uri;
   } catch {
-    // si falla compartir, el resultado de guardado se mantiene
+    cacheUri = null;
   }
 
-  return result;
+  let savedToGallery = false;
+  if (cacheUri) {
+    try {
+      const { Media } = await import('@capacitor-community/media');
+      let albumIdentifier: string | undefined;
+      try {
+        let album = (await Media.getAlbums()).albums.find((item) => item.name === 'GOES-19');
+        if (!album) {
+          try {
+            await Media.createAlbum({ name: 'GOES-19' });
+          } catch {
+            // puede existir ya
+          }
+          album = (await Media.getAlbums()).albums.find((item) => item.name === 'GOES-19');
+        }
+        albumIdentifier = album?.identifier;
+      } catch {
+        albumIdentifier = undefined;
+      }
+      if (albumIdentifier) {
+        await Media.savePhoto({
+          path: cacheUri,
+          albumIdentifier,
+          fileName: filename.replace(/\.gif$/i, ''),
+        });
+        savedToGallery = true;
+      }
+    } catch {
+      savedToGallery = false;
+    }
+  }
+
+  let savedToDocuments = false;
+  if (!savedToGallery) {
+    try {
+      await Filesystem.writeFile({
+        path: filename,
+        data: base64,
+        directory: Directory.Documents,
+      });
+      savedToDocuments = true;
+    } catch {
+      savedToDocuments = false;
+    }
+  }
+
+  let shared = false;
+  let shareCancelled = false;
+  if (cacheUri) {
+    try {
+      const { Share } = await import('@capacitor/share');
+      await Share.share({ title: 'GOES-19', text: filename, files: [cacheUri] });
+      shared = true;
+    } catch (error) {
+      shareCancelled = isShareCancel(error);
+    }
+  }
+
+  if (savedToGallery) return { status: 'saved', target: 'gallery' };
+  if (savedToDocuments) return { status: 'saved', target: 'documents' };
+  if (shared) return { status: 'shared' };
+  if (shareCancelled) return { status: 'cancelled' };
+  return { status: 'failed' };
 }
 
-/** En Android guarda en Galería (álbum GOES-19) y abre la hoja de compartir; en web descarga. */
 export async function saveAndShareGif(blob: Blob, filename: string): Promise<SaveGifResult> {
   if (isNativeAndroid()) return saveNative(blob, filename);
-  downloadBlob(blob, filename);
-  return 'download';
+  return saveWeb(blob, filename);
 }

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { getProduct } from './domain/products';
@@ -6,7 +6,8 @@ import { buildFrameUrl, slotsForWindow, type Mode } from './domain/windows';
 import { floorTo10Utc, peruDateTimeToUtc } from './domain/time';
 import { NetworkError, loadFrames, type FrameRef } from './data/frameRepository';
 import { exportGif } from './export/exportGif';
-import { saveAndShareGif } from './platform/saveGif';
+import { saveAndShareGif, type SaveGifResult } from './platform/saveGif';
+import type { ExportGifResult } from './export/protocol';
 
 vi.mock('./data/frameCache', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./data/frameCache')>();
@@ -50,7 +51,7 @@ vi.mock('./export/exportGif', async (importOriginal) => {
 });
 
 vi.mock('./platform/saveGif', () => ({
-  saveAndShareGif: vi.fn(async () => 'download'),
+  saveAndShareGif: vi.fn(async () => ({ status: 'saved', target: 'browser' })),
 }));
 
 const T = Date.UTC(2026, 11, 25, 14, 43); // 09:43 hora Perú
@@ -254,5 +255,95 @@ describe('App', () => {
     await waitFor(() => expect(exportGifMock).toHaveBeenCalledTimes(1));
     expect(exportGifMock.mock.calls[0][0]).toMatchObject({ zoomed: true });
     expect(await screen.findByText('GIF descargado')).toBeInTheDocument();
+  });
+
+  it('muestra Guardando sin Cancelar mientras guarda y luego avisa Galería', async () => {
+    let resolveExport!: (value: ExportGifResult) => void;
+    let resolveSave!: (value: SaveGifResult) => void;
+    exportGifMock.mockImplementationOnce(
+      () =>
+        new Promise<ExportGifResult>((resolve) => {
+          resolveExport = resolve;
+        }),
+    );
+    saveGifMock.mockImplementationOnce(
+      () =>
+        new Promise<SaveGifResult>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    render(<App />);
+    await waitReady();
+    fireEvent.click(screen.getByRole('button', { name: /Exportar GIF/ }));
+
+    expect(await screen.findByText('Generando GIF')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+
+    await act(async () => {
+      resolveExport({
+        blob: new Blob(['GIF89a'], { type: 'image/gif' }),
+        filename: 'x.gif',
+        width: 640,
+        height: 525,
+      });
+    });
+
+    expect(await screen.findByText('Guardando GIF')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
+    expect(saveGifMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSave({ status: 'saved', target: 'gallery' });
+    });
+
+    expect(await screen.findByText('GIF guardado en Galería')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Guardando GIF')).not.toBeInTheDocument());
+  });
+
+  it('si se cancela durante la codificación no guarda ni muestra toast', async () => {
+    let resolveExport!: (value: ExportGifResult) => void;
+    exportGifMock.mockImplementationOnce(
+      () =>
+        new Promise<ExportGifResult>((resolve) => {
+          resolveExport = resolve;
+        }),
+    );
+
+    render(<App />);
+    await waitReady();
+    fireEvent.click(screen.getByRole('button', { name: /Exportar GIF/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+
+    await act(async () => {
+      resolveExport({
+        blob: new Blob(['GIF89a'], { type: 'image/gif' }),
+        filename: 'x.gif',
+        width: 640,
+        height: 525,
+      });
+    });
+
+    await waitFor(() => expect(screen.queryByText('Generando GIF')).not.toBeInTheDocument());
+    expect(saveGifMock).not.toHaveBeenCalled();
+    expect(screen.queryByText(/GIF (descargado|guardado|compartido)/)).not.toBeInTheDocument();
+  });
+
+  it('avisa error si el GIF no se pudo guardar', async () => {
+    saveGifMock.mockResolvedValueOnce({ status: 'failed' });
+    render(<App />);
+    await waitReady();
+    fireEvent.click(screen.getByRole('button', { name: /Exportar GIF/ }));
+    expect(await screen.findByText('No se pudo guardar el GIF')).toBeInTheDocument();
+  });
+
+  it('no muestra toast si se cancela el compartir', async () => {
+    saveGifMock.mockResolvedValueOnce({ status: 'cancelled' });
+    render(<App />);
+    await waitReady();
+    fireEvent.click(screen.getByRole('button', { name: /Exportar GIF/ }));
+    await waitFor(() => expect(saveGifMock).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/GIF (descargado|guardado|compartido)/)).not.toBeInTheDocument();
+    expect(screen.queryByText('No se pudo guardar el GIF')).not.toBeInTheDocument();
   });
 });

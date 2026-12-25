@@ -17,6 +17,7 @@ export type ViewerStatus =
   | { kind: 'error'; message: string };
 
 export interface ExportProgress {
+  phase: 'encoding' | 'saving';
   done: number;
   total: number;
 }
@@ -186,25 +187,36 @@ export function Viewer({
 
       {exportProgress ? (
         <div className="viewer__overlay" role="status" aria-live="polite">
-          <div className="viewer__overlay-title">Generando GIF</div>
-          <div className="progress">
-            <div
-              className="progress__bar"
-              style={{
-                width: `${progressPercent(exportProgress.done, exportProgress.total)}%`,
-              }}
-            />
+          <div className="viewer__overlay-title">
+            {exportProgress.phase === 'saving' ? 'Guardando GIF' : 'Generando GIF'}
           </div>
-          <div className="viewer__overlay-sub">
-            {exportProgress.done} de {exportProgress.total} frames
-          </div>
-          <button
-            type="button"
-            className="viewer__overlay-btn viewer__overlay-btn--ghost"
-            onClick={onCancelExport}
-          >
-            Cancelar
-          </button>
+          {exportProgress.phase === 'encoding' ? (
+            <>
+              <div className="progress">
+                <div
+                  className="progress__bar"
+                  style={{
+                    width: `${progressPercent(exportProgress.done, exportProgress.total)}%`,
+                  }}
+                />
+              </div>
+              <div className="viewer__overlay-sub">
+                {exportProgress.done} de {exportProgress.total} frames
+              </div>
+              <button
+                type="button"
+                className="viewer__overlay-btn viewer__overlay-btn--ghost"
+                onClick={onCancelExport}
+              >
+                Cancelar
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="viewer__spinner" aria-hidden="true" />
+              <div className="viewer__overlay-sub">Guardando el archivo…</div>
+            </>
+          )}
         </div>
       ) : null}
     </section>

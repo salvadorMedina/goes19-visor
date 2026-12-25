@@ -22,10 +22,25 @@ import { createMemoryFrameCache, openFrameCache, type FrameCache } from './data/
 import { NetworkError, loadFrames, type FrameRef } from './data/frameRepository';
 import { decodeSequence, releaseBitmaps } from './data/frameDecoder';
 import { computeExportCrop, exportGif } from './export/exportGif';
-import { saveAndShareGif } from './platform/saveGif';
+import { saveAndShareGif, type SaveGifResult } from './platform/saveGif';
 
 function isAbortError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError';
+}
+
+function notifySaveResult(
+  result: SaveGifResult,
+  showToast: (text: string, tone?: ToastMessage['tone']) => void,
+): void {
+  if (result.status === 'saved') {
+    if (result.target === 'gallery') showToast('GIF guardado en Galería');
+    else if (result.target === 'documents') showToast('GIF guardado en Documentos');
+    else showToast('GIF descargado');
+  } else if (result.status === 'shared') {
+    showToast('GIF compartido');
+  } else if (result.status === 'failed') {
+    showToast('No se pudo guardar el GIF', 'error');
+  }
 }
 
 export default function App() {
@@ -260,7 +275,7 @@ export default function App() {
       : { x: 0, y: 0, w: SOURCE_WIDTH, h: SOURCE_HEIGHT };
     const controller = new AbortController();
     exportControllerRef.current = controller;
-    setExportProgress({ done: 0, total: frames.length });
+    setExportProgress({ phase: 'encoding', done: 0, total: frames.length });
     try {
       const result = await exportGif({
         refs: frames,
@@ -271,10 +286,14 @@ export default function App() {
         mode: settings.mode,
         zoomed,
         signal: controller.signal,
-        onProgress: (p) => setExportProgress({ done: p.done, total: p.total }),
+        onProgress: (p) =>
+          setExportProgress({ phase: 'encoding', done: p.done, total: p.total }),
       });
+      // Si se canceló justo al terminar la codificación, no se guarda ni comparte.
+      if (controller.signal.aborted) return;
+      setExportProgress({ phase: 'saving', done: frames.length, total: frames.length });
       const saved = await saveAndShareGif(result.blob, result.filename);
-      showToast(saved === 'gallery' ? 'GIF guardado en Galería' : 'GIF descargado');
+      if (!controller.signal.aborted) notifySaveResult(saved, showToast);
     } catch (error) {
       if (!isAbortError(error)) showToast('No se pudo generar el GIF', 'error');
     } finally {
