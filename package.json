@@ -11,7 +11,8 @@
     "test:run": "vitest run",
     "icons": "node scripts/generate-icons.mjs",
     "setup:android": "powershell -ExecutionPolicy Bypass -File scripts/setup-android.ps1",
-    "apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1"
+    "apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
+    "deploy:pages": "powershell -ExecutionPolicy Bypass -File scripts/deploy-pages.ps1"
   },
   "dependencies": {
     "@capacitor-community/media": "^9.1.0",

@@ -60,17 +60,21 @@ Atajos de teclado en PC:
 
 ## Publicar en GitHub Pages
 
-El repo incluye `.github/workflows/deploy.yml`: en cada push a `main` corre las pruebas, construye con la ruta base correcta (`/<repo>/` para páginas de proyecto o `/` para `<usuario>.github.io`) y publica `dist/` con GitHub Pages.
+Sitio publicado: **https://salvadormedina.github.io/goes19-visor/** (repo: https://github.com/salvadorMedina/goes19-visor).
 
-Pasos:
+La cuenta de GitHub tiene Actions bloqueado por un tema de facturación, así que el deploy no usa Actions: se publica la rama `gh-pages` (compilada con `VITE_BASE=/goes19-visor/`) y Pages sirve desde esa rama con `.nojekyll`.
 
-1. Creá el repositorio en GitHub (público o privado con Pages disponible) y subí `main`:
-   ```powershell
-   git remote add origin https://github.com/<usuario>/<repo>.git
-   git push -u origin main
-   ```
-2. En el repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**. El workflow intenta habilitarlo solo; si el primer run falla en "Configurar Pages", activá Pages a mano y volvé a correr el workflow (Actions → Deploy web a GitHub Pages → Run workflow).
-3. La URL queda en `https://<usuario>.github.io/<repo>/` (o `https://<usuario>.github.io/` si el repo se llama `<usuario>.github.io`).
+Para publicar cambios:
+
+```powershell
+npm.cmd run deploy:pages
+```
+
+`scripts/deploy-pages.ps1` compila con la ruta base del repo (`/<repo>/`, o `/` si el repo es `<usuario>.github.io`), crea un commit con el contenido de `dist/` en la rama `gh-pages` y la empuja. GitHub Pages reconstruye el sitio en ~1 minuto. Requiere `gh` autenticado (`gh auth setup-git`) o credenciales git con permiso de push.
+
+Configuración de Pages en el repo: **Settings → Pages → Build and deployment → Source: Deploy from a branch → `gh-pages` / root**.
+
+Si en el futuro se habilita GitHub Actions, se puede volver a un workflow que publique `dist/`; `vite.config.ts` ya toma `VITE_BASE` y el build acepta cualquier ruta base.
 
 En local: `npm.cmd run build` genera `dist/` estático. El servidor de SENAMHI envía `Access-Control-Allow-Origin: *`, así que también se puede alojar en cualquier hosting estático (HTTPS) sin proxy. La app incluye manifest y service worker (PWA); en el APK de Capacitor el service worker no se registra.
 
