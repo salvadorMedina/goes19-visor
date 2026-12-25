@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dev-dist/
+.superpowers/
+*.local
+.idea/
+.vscode/
+coverage/
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+*.jks
+*.keystore
