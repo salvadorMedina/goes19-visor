@@ -11,7 +11,8 @@ function downloadBlob(blob: Blob, filename: string): void {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+  // 60 s: los GIF de 24 h pesan ~15-20 MB y el navegador necesita tiempo para tomarlos.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 async function blobToBase64(blob: Blob): Promise<string> {

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="swirl" x1="0.1" y1="0.1" x2="0.9" y2="0.9">
+      <stop offset="0" stop-color="#FFFFFF" />
+      <stop offset="1" stop-color="#8EEBFF" />
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="10">
+    <circle cx="512" cy="512" r="282" />
+    <ellipse cx="512" cy="512" rx="282" ry="112" />
+    <ellipse cx="512" cy="512" rx="112" ry="282" />
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <circle cx="512" cy="512" r="204" stroke="url(#swirl)" stroke-width="58"
+      stroke-dasharray="680 1300" transform="rotate(-68 512 512)" />
+    <circle cx="512" cy="512" r="126" stroke="#FFFFFF" stroke-width="50"
+      stroke-dasharray="372 900" transform="rotate(52 512 512)" />
+  </g>
+  <circle cx="512" cy="512" r="42" fill="#FFFFFF" />
+  <circle cx="716" cy="322" r="24" fill="#FFB020" />
+</svg>
