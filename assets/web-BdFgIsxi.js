@@ -1,0 +1,1 @@
+import{t}from"./index-CF5MqmEo.js";var e=class extends t{async canShare(){return typeof navigator>`u`||!navigator.share?{value:!1}:{value:!0}}async share(t){if(typeof navigator>`u`||!navigator.share)throw this.unavailable(`Share API not available in this browser`);return await navigator.share({title:t.title,text:t.text,url:t.url}),{}}};export{e as ShareWeb};

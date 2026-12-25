@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="GOES-19" />
+    <meta
+      name="description"
+      content="Secuencias animadas de imágenes satelitales GOES-19 de SENAMHI por región, con línea de tiempo, zoom y exportación a GIF."
+    />
+    <title>GOES-19 · Satélite SENAMHI</title>
+    <link rel="icon" type="image/svg+xml" href="/goes19-visor/icons/icon.svg" />
+    <link rel="apple-touch-icon" href="/goes19-visor/icons/apple-touch-icon.png" />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('goes19-settings-v1');
+          var theme = raw ? JSON.parse(raw).theme : 'auto';
+          if (theme !== 'light' && theme !== 'dark') {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/goes19-visor/assets/index-CF5MqmEo.js"></script>
+    <link rel="stylesheet" crossorigin href="/goes19-visor/assets/index-BOk9t6l5.css">
+  <link rel="manifest" href="/goes19-visor/manifest.webmanifest"></head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

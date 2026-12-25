@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BCMt_BV8.js","assets/index-CF5MqmEo.js","assets/index-BOk9t6l5.css"])))=>i.map(i=>d[i]);
+import{i as e,r as t}from"./index-CF5MqmEo.js";var n=t(`Media`,{web:()=>e(()=>import(`./web-BCMt_BV8.js`).then(e=>()=>new e.MediaWeb),__vite__mapDeps([0,1,2]))});export{n as Media};
