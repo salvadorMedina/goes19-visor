@@ -7,7 +7,9 @@ import {
   formatPeruGifStamp,
   formatPeruTime,
   floorTo10Utc,
+  peruDateInput,
   peruDateTimeToUtc,
+  peruTimeInput,
   validatePastEnd,
 } from './time';
 
@@ -34,6 +36,15 @@ describe('time', () => {
     const cuatroCincuenta = Date.UTC(2026, 11, 25, 4, 50);
     expect(formatPeruDate(cuatroCincuenta)).toBe('24/12/2026');
     expect(formatPeruTime(cuatroCincuenta)).toBe('23:50');
+  });
+
+  it('da valores para inputs de fecha y hora en hora Perú', () => {
+    const slot = Date.UTC(2026, 0, 5, 4, 0); // 04/01/2027 23:00? no: 04/01/2027? es 2026-01-04 23:00 Perú
+    expect(peruDateInput(slot)).toBe('2026-01-04');
+    expect(peruTimeInput(slot)).toBe('23:00');
+    const slot2 = Date.UTC(2026, 11, 25, 14, 40);
+    expect(peruDateInput(slot2)).toBe('2026-12-25');
+    expect(peruTimeInput(slot2)).toBe('09:40');
   });
 
   it('convierte fecha/hora Perú a UTC', () => {

@@ -1,0 +1,46 @@
+import { Moon, RotateCw, Sun, SunMoon } from 'lucide-react';
+import type { ThemePreference } from '../state/settings';
+
+interface TopBarProps {
+  theme: ThemePreference;
+  busy: boolean;
+  onThemeClick: () => void;
+  onReset: () => void;
+}
+
+export function TopBar({ theme, busy, onThemeClick, onReset }: TopBarProps) {
+  const themeName = theme === 'auto' ? 'Automático' : theme === 'light' ? 'Claro' : 'Oscuro';
+  const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : SunMoon;
+
+  return (
+    <header className="topbar">
+      <div>
+        <h1 className="topbar__title">GOES-19</h1>
+        <p className="topbar__subtitle">Satélite · SENAMHI</p>
+      </div>
+      <div className="topbar__actions">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={`Tema: ${themeName}`}
+          onClick={onThemeClick}
+        >
+          <ThemeIcon size={20} strokeWidth={2.1} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Reiniciar a la hora más actual"
+          onClick={onReset}
+        >
+          <RotateCw
+            size={20}
+            strokeWidth={2.2}
+            className={busy ? 'icon-spin' : undefined}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    </header>
+  );
+}

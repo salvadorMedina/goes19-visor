@@ -47,6 +47,24 @@ export function formatPeruGifStamp(ms: number): string {
   return `${formatPeruDate(ms)} · ${formatPeruTime(ms)} PET`;
 }
 
+/** Valor `YYYY-MM-DD` en hora Perú para `<input type="date">`. */
+export function peruDateInput(ms: number): string {
+  const p = peruParts(ms);
+  return `${p.year}-${pad2(p.month + 1)}-${pad2(p.day)}`;
+}
+
+/** Valor `HH:mm` en hora Perú. */
+export function peruTimeInput(ms: number): string {
+  const p = peruParts(ms);
+  return `${pad2(p.hours)}:${pad2(p.minutes)}`;
+}
+
+/** Opciones de hora de fin cada 10 minutos: 00:00, 00:10, ..., 23:50. */
+export const PERU_TIME_OPTIONS: readonly string[] = Array.from(
+  { length: 144 },
+  (_, i) => `${pad2(Math.floor(i / 6))}:${pad2((i % 6) * 10)}`,
+);
+
 /** Convierte una fecha `YYYY-MM-DD` y hora `HH:mm` en hora Perú a timestamp UTC. */
 export function peruDateTimeToUtc(date: string, time: string): number {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);

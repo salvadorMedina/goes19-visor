@@ -1,0 +1,212 @@
+import { useEffect, useRef, type RefObject } from 'react';
+import { Minus, Plus } from 'lucide-react';
+import type { FrameRef } from '../data/frameRepository';
+import { formatPeruDate, formatPeruTime } from '../domain/time';
+import { MAX_SCALE, MIN_SCALE, type Viewport } from '../domain/viewport';
+
+export interface ViewerProgress {
+  phase: 'frames' | 'decoding';
+  done: number;
+  total: number;
+}
+
+export type ViewerStatus =
+  | { kind: 'loading'; progress: ViewerProgress }
+  | { kind: 'ready' }
+  | { kind: 'empty' }
+  | { kind: 'error'; message: string };
+
+export interface ExportProgress {
+  done: number;
+  total: number;
+}
+
+interface ViewerProps {
+  surfaceRef: RefObject<HTMLDivElement | null>;
+  bitmaps: ImageBitmap[];
+  frames: FrameRef[];
+  index: number;
+  viewport: Viewport;
+  status: ViewerStatus;
+  exportProgress: ExportProgress | null;
+  onZoomBy: (factor: number) => void;
+  onResetZoom: () => void;
+  onRetry: () => void;
+  onCancelExport: () => void;
+}
+
+export function formatScaleLabel(scale: number): string {
+  return `${(Math.round(scale * 10) / 10).toFixed(1)}×`;
+}
+
+export function Viewer({
+  surfaceRef,
+  bitmaps,
+  frames,
+  index,
+  viewport,
+  status,
+  exportProgress,
+  onZoomBy,
+  onResetZoom,
+  onRetry,
+  onCancelExport,
+}: ViewerProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const frame = frames[index];
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const bitmap = bitmaps[index];
+    if (!canvas || !bitmap) return;
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext('2d');
+    } catch {
+      ctx = null;
+    }
+    if (!ctx) return;
+    if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
+    if (canvas.height !== bitmap.height) canvas.height = bitmap.height;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0);
+  }, [bitmaps, index]);
+
+  const canZoomOut = viewport.scale > MIN_SCALE + 0.001;
+  const canZoomIn = viewport.scale < MAX_SCALE - 0.001;
+  const label = frame
+    ? `Imagen satelital GOES-19, ${formatPeruDate(frame.slotUtcMs)} ${formatPeruTime(frame.slotUtcMs)} hora Perú`
+    : 'Visor de imágenes satelitales GOES-19';
+  const progressPercent = (done: number, total: number) => (total > 0 ? (done / total) * 100 : 0);
+
+  return (
+    <section className="viewer" aria-label="Visor de imágenes satelitales">
+      <div className="viewer__surface" ref={surfaceRef} data-testid="viewer-surface">
+        <canvas
+          ref={canvasRef}
+          className="viewer__canvas"
+          role="img"
+          aria-label={label}
+          style={{
+            transform: `translate3d(${viewport.tx}px, ${viewport.ty}px, 0) scale(${viewport.scale})`,
+          }}
+        />
+      </div>
+
+      {frame && status.kind === 'ready' ? (
+        <>
+          <div className="viewer__badge viewer__time" data-testid="frame-time">
+            <span className="viewer__time-main">{formatPeruTime(frame.slotUtcMs)} PET</span>
+            <span className="viewer__time-date">{formatPeruDate(frame.slotUtcMs)}</span>
+          </div>
+          <div className="viewer__badge viewer__counter" data-testid="frame-counter">
+            {index + 1}/{frames.length}
+          </div>
+          <div className="viewer__zoom" role="group" aria-label="Zoom">
+            <button
+              type="button"
+              className="viewer__zoom-btn"
+              aria-label="Alejar"
+              onClick={() => onZoomBy(1 / 1.25)}
+              disabled={!canZoomOut}
+            >
+              <Minus size={18} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="viewer__zoom-btn viewer__zoom-label"
+              aria-label="Restablecer zoom a 1x"
+              onClick={onResetZoom}
+              disabled={!canZoomOut}
+            >
+              {formatScaleLabel(viewport.scale)}
+            </button>
+            <button
+              type="button"
+              className="viewer__zoom-btn"
+              aria-label="Acercar"
+              onClick={() => onZoomBy(1.25)}
+              disabled={!canZoomIn}
+            >
+              <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          </div>
+        </>
+      ) : null}
+
+      {status.kind === 'loading' ? (
+        <div className="viewer__overlay" role="status" aria-live="polite">
+          <div className="viewer__spinner" aria-hidden="true" />
+          <div className="viewer__overlay-title">
+            {status.progress.phase === 'decoding' ? 'Preparando secuencia' : 'Cargando imágenes'}
+          </div>
+          <div
+            className="progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={status.progress.total}
+            aria-valuenow={status.progress.done}
+          >
+            <div
+              className="progress__bar"
+              style={{
+                width: `${progressPercent(status.progress.done, status.progress.total)}%`,
+              }}
+            />
+          </div>
+          <div className="viewer__overlay-sub">
+            {status.progress.done} de {status.progress.total}
+          </div>
+        </div>
+      ) : null}
+
+      {status.kind === 'empty' ? (
+        <div className="viewer__overlay" role="status">
+          <div className="viewer__overlay-title">Sin imágenes</div>
+          <div className="viewer__overlay-sub">No hay frames disponibles para esta ventana.</div>
+          <button
+            type="button"
+            className="viewer__overlay-btn viewer__overlay-btn--ghost"
+            onClick={onRetry}
+          >
+            Reintentar
+          </button>
+        </div>
+      ) : null}
+
+      {status.kind === 'error' ? (
+        <div className="viewer__overlay" role="alert">
+          <div className="viewer__overlay-title">{status.message}</div>
+          <div className="viewer__overlay-sub">Revisá tu conexión e intentá de nuevo.</div>
+          <button type="button" className="viewer__overlay-btn" onClick={onRetry}>
+            Reintentar
+          </button>
+        </div>
+      ) : null}
+
+      {exportProgress ? (
+        <div className="viewer__overlay" role="status" aria-live="polite">
+          <div className="viewer__overlay-title">Generando GIF</div>
+          <div className="progress">
+            <div
+              className="progress__bar"
+              style={{
+                width: `${progressPercent(exportProgress.done, exportProgress.total)}%`,
+              }}
+            />
+          </div>
+          <div className="viewer__overlay-sub">
+            {exportProgress.done} de {exportProgress.total} frames
+          </div>
+          <button
+            type="button"
+            className="viewer__overlay-btn viewer__overlay-btn--ghost"
+            onClick={onCancelExport}
+          >
+            Cancelar
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

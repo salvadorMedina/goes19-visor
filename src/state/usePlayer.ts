@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clampIndex, frameIntervalMs, nextIndex, type Speed } from '../domain/player';
 
 export interface UsePlayerOptions {
@@ -36,7 +36,8 @@ export function usePlayer(length: number, resetToken: number, options: UsePlayer
   const onSpeedChangeRef = useRef(onSpeedChange);
   onSpeedChangeRef.current = onSpeedChange;
 
-  useEffect(() => {
+  // Layout effect: al llegar una secuencia nueva el índice salta al último frame antes de pintar.
+  useLayoutEffect(() => {
     setIndexState(length > 0 ? length - 1 : 0);
     if (length <= 1) setIsPlaying(false);
   }, [length, resetToken]);
