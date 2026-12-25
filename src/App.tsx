@@ -249,7 +249,43 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const { pause } = player;
+  const { pause, toggle: togglePlayback, stepBy } = player;
+  const { zoomBy, reset: resetZoom } = gestures;
+
+  // Atajos de teclado para PC: Espacio (play/pausa), ← → (frame), + − (zoom), 0 (reset zoom).
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (searchOpen || themeSheetOpen || exportSheetOpen) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest('input, select, textarea, [contenteditable="true"], [role="dialog"]')) {
+        return;
+      }
+      if (event.code === 'Space' || event.key === ' ') {
+        if (target?.closest('button, a, [role="button"]')) return;
+        event.preventDefault();
+        togglePlayback();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        stepBy(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        stepBy(1);
+      } else if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        zoomBy(1.25);
+      } else if (event.key === '-' || event.key === '_') {
+        event.preventDefault();
+        zoomBy(1 / 1.25);
+      } else if (event.key === '0') {
+        event.preventDefault();
+        resetZoom();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [searchOpen, themeSheetOpen, exportSheetOpen, togglePlayback, stepBy, zoomBy, resetZoom]);
+
   const goToNow = useCallback(() => {
     pause();
     setPastEndUtcMs(null);
@@ -334,68 +370,91 @@ export default function App() {
         </div>
       ) : null}
 
-      <main className="content">
-        <ProductPicker
-          value={settings.productId}
-          onChange={(productId) => setSettings((prev) => ({ ...prev, productId }))}
-        />
+      <main className="stage">
+        <section className="stage__main">
+          <div className="stage__visual">
+            <ProductPicker
+              value={settings.productId}
+              onChange={(productId) => setSettings((prev) => ({ ...prev, productId }))}
+            />
 
-        <Viewer
-          surfaceRef={viewerRef}
-          bitmaps={bitmaps}
-          frames={frames}
-          index={player.index}
-          viewport={gestures.viewport}
-          status={status}
-          exportProgress={exportProgress}
-          onZoomBy={gestures.zoomBy}
-          onResetZoom={gestures.reset}
-          onRetry={handleRetry}
-          onCancelExport={() => exportControllerRef.current?.abort()}
-        />
+            <Viewer
+              surfaceRef={viewerRef}
+              bitmaps={bitmaps}
+              frames={frames}
+              index={player.index}
+              viewport={gestures.viewport}
+              status={status}
+              exportProgress={exportProgress}
+              onZoomBy={gestures.zoomBy}
+              onResetZoom={gestures.reset}
+              onRetry={handleRetry}
+              onCancelExport={() => exportControllerRef.current?.abort()}
+            />
+          </div>
+        </section>
 
-        <div className="panel">
-          <ModeSwitch
-            value={settings.mode}
-            onChange={(mode) => setSettings((prev) => ({ ...prev, mode }))}
-          />
-          <Timeline
-            frames={frames}
-            index={player.index}
-            onSeek={(index) => {
-              player.pause();
-              player.setIndex(index);
-            }}
-          />
-          <Controls
-            isPlaying={player.isPlaying}
-            speed={player.speed}
-            disabled={controlsDisabled}
-            onToggle={player.toggle}
-            onStep={player.stepBy}
-            onSpeed={player.setSpeed}
-          />
-        </div>
+        <aside className="stage__side">
+          <div className="panel">
+            <ModeSwitch
+              value={settings.mode}
+              onChange={(mode) => setSettings((prev) => ({ ...prev, mode }))}
+            />
+            <Timeline
+              frames={frames}
+              index={player.index}
+              onSeek={(index) => {
+                player.pause();
+                player.setIndex(index);
+              }}
+            />
+            <Controls
+              isPlaying={player.isPlaying}
+              speed={player.speed}
+              disabled={controlsDisabled}
+              onToggle={player.toggle}
+              onStep={player.stepBy}
+              onSpeed={player.setSpeed}
+            />
+          </div>
 
-        <div className="actions">
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={handleExportClick}
-            disabled={controlsDisabled || exportProgress !== null || frames.length === 0}
-          >
-            <FileDown size={18} aria-hidden="true" />
-            Exportar GIF
-          </button>
-          <button
-            type="button"
-            className="btn btn--secondary"
-            onClick={() => setSearchOpen(true)}
-          >
-            <CalendarDays size={18} aria-hidden="true" />
-            Buscar fecha
-          </button>
-        </div>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={handleExportClick}
+              disabled={controlsDisabled || exportProgress !== null || frames.length === 0}
+            >
+              <FileDown size={18} aria-hidden="true" />
+              Exportar GIF
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => setSearchOpen(true)}
+            >
+              <CalendarDays size={18} aria-hidden="true" />
+              Buscar fecha
+            </button>
+          </div>
+
+          <p className="shortcut-hint" aria-hidden="true">
+            <span>
+              <kbd>Espacio</kbd> play/pausa
+            </span>
+            <span>
+              <kbd>←</kbd>
+              <kbd>→</kbd> frame
+            </span>
+            <span>
+              <kbd>+</kbd>
+              <kbd>−</kbd> zoom
+            </span>
+            <span>
+              <kbd>0</kbd> reset zoom
+            </span>
+          </p>
+        </aside>
       </main>
 
       <ThemeSheet

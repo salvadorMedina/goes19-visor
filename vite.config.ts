@@ -2,7 +2,13 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// GitHub Pages de proyecto sirve en /<repo>/; el workflow define VITE_BASE.
+// En desarrollo, Capacitor y páginas de usuario (<usuario>.github.io) queda en '/'.
+const rawBase = process.env.VITE_BASE ?? '/';
+const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+
 export default defineConfig({
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -14,12 +20,14 @@ export default defineConfig({
         'icons/apple-touch-icon.png',
       ],
       manifest: {
+        id: base,
         name: 'GOES-19 Visor',
         short_name: 'GOES-19',
         description: 'Secuencias de imágenes satelitales GOES-19 de SENAMHI',
         lang: 'es',
         display: 'standalone',
-        orientation: 'portrait',
+        start_url: base,
+        scope: base,
         background_color: '#F2F2F7',
         theme_color: '#F2F2F7',
         icons: [

@@ -346,4 +346,32 @@ describe('App', () => {
     expect(screen.queryByText(/GIF (descargado|guardado|compartido)/)).not.toBeInTheDocument();
     expect(screen.queryByText('No se pudo guardar el GIF')).not.toBeInTheDocument();
   });
+
+  it('atajos de teclado: Espacio, flechas, zoom y reset; ignora si hay diálogo', async () => {
+    render(<App />);
+    await waitReady();
+    const zoomReset = () => screen.getByRole('button', { name: 'Restablecer zoom a 1x' });
+
+    fireEvent.keyDown(window, { key: '+', code: 'Equal' });
+    expect(zoomReset()).toHaveTextContent('1.3×');
+    fireEvent.keyDown(window, { key: '-', code: 'Minus' });
+    expect(zoomReset()).toHaveTextContent('1.0×');
+    fireEvent.keyDown(window, { key: '+', code: 'Equal' });
+    fireEvent.keyDown(window, { key: '0', code: 'Digit0' });
+    expect(zoomReset()).toHaveTextContent('1.0×');
+
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+    expect(screen.getByRole('button', { name: 'Pausar' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(screen.getByRole('button', { name: 'Reproducir' })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'ArrowRight', code: 'ArrowRight' });
+    expect(screen.getByTestId('frame-counter')).toHaveTextContent('2/3');
+    fireEvent.keyDown(window, { key: 'ArrowLeft', code: 'ArrowLeft' });
+    expect(screen.getByTestId('frame-counter')).toHaveTextContent('1/3');
+
+    fireEvent.click(screen.getByRole('button', { name: /Buscar fecha/ }));
+    fireEvent.keyDown(window, { key: '+', code: 'Equal' });
+    expect(zoomReset()).toHaveTextContent('1.0×');
+  });
 });

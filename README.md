@@ -43,9 +43,36 @@ Para instalar en el teléfono: copiá el APK, habilitá "Instalar apps desconoci
 
 Si cambiás recursos nativos (iconos, splash): `npx.cmd capacitor-assets generate --android` y `npx.cmd cap sync android`.
 
-## Publicar como web
+## Web responsive
 
-`npm.cmd run build` genera `dist/` estático. El servidor de SENAMHI envía `Access-Control-Allow-Origin: *`, así que se puede alojar en cualquier hosting estático (HTTPS) sin proxy. La app ya incluye manifest y service worker (PWA).
+La interfaz se adapta a tres tamaños:
+
+- **Teléfonos (< 640 px):** una columna, visor a ancho completo y controles debajo.
+- **Tablets verticales (640–899 px):** una columna más ancha (hasta 700 px) con visor más grande.
+- **PC y tablets horizontales (≥ 900 px):** dos columnas; a la izquierda el selector de región y el visor (crece con el ancho disponible sin superar el alto de la ventana) y a la derecha los controles, acciones y atajos de teclado.
+
+Atajos de teclado en PC:
+
+- `Espacio`: play/pausa
+- `←` / `→`: frame anterior / siguiente
+- `+` / `-`: acercar / alejar
+- `0`: restablecer zoom
+
+## Publicar en GitHub Pages
+
+El repo incluye `.github/workflows/deploy.yml`: en cada push a `main` corre las pruebas, construye con la ruta base correcta (`/<repo>/` para páginas de proyecto o `/` para `<usuario>.github.io`) y publica `dist/` con GitHub Pages.
+
+Pasos:
+
+1. Creá el repositorio en GitHub (público o privado con Pages disponible) y subí `main`:
+   ```powershell
+   git remote add origin https://github.com/<usuario>/<repo>.git
+   git push -u origin main
+   ```
+2. En el repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**. El workflow intenta habilitarlo solo; si el primer run falla en "Configurar Pages", activá Pages a mano y volvé a correr el workflow (Actions → Deploy web a GitHub Pages → Run workflow).
+3. La URL queda en `https://<usuario>.github.io/<repo>/` (o `https://<usuario>.github.io/` si el repo se llama `<usuario>.github.io`).
+
+En local: `npm.cmd run build` genera `dist/` estático. El servidor de SENAMHI envía `Access-Control-Allow-Origin: *`, así que también se puede alojar en cualquier hosting estático (HTTPS) sin proxy. La app incluye manifest y service worker (PWA); en el APK de Capacitor el service worker no se registra.
 
 ## Estructura
 
