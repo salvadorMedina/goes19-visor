@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { IDENTITY_VIEWPORT } from '../domain/viewport';
-import { computeExportCrop, exportGif, gifFilename } from './exportGif';
+import { computeExportCrop, exportGif, gifFilename, gifOutputSize } from './exportGif';
 
 describe('gifFilename', () => {
   const end = Date.UTC(2026, 11, 25, 14, 40);
@@ -38,6 +38,19 @@ describe('computeExportCrop', () => {
       w: 1581,
       h: 1296,
     });
+  });
+});
+
+describe('gifOutputSize', () => {
+  it('usa 640×525 para el cuadro completo o recortes grandes', () => {
+    expect(gifOutputSize({ x: 0, y: 0, w: 1581, h: 1296 })).toEqual({ width: 640, height: 525 });
+    expect(gifOutputSize({ x: 0, y: 0, w: 791, h: 648 })).toEqual({ width: 640, height: 525 });
+  });
+
+  it('con zoom profundo usa la resolución real del recorte sin agrandar', () => {
+    expect(gifOutputSize({ x: 0, y: 0, w: 632, h: 518 })).toEqual({ width: 632, height: 518 });
+    expect(gifOutputSize({ x: 10, y: 20, w: 400, h: 328 })).toEqual({ width: 400, height: 328 });
+    expect(gifOutputSize({ x: 100, y: 100, w: 316, h: 259 })).toEqual({ width: 316, height: 259 });
   });
 });
 
@@ -110,10 +123,51 @@ describe('exportGif', () => {
       delayMs: number;
     };
     expect(posted.frames).toHaveLength(2);
-    expect(posted.frames[0].stamp).toBe('25/12/2026 · 09:20 PET');
+    expect(posted.frames[0].stamp).toBe('25/12/2026 · 09:20 PERÚ');
     expect(posted.width).toBe(640);
     expect(posted.height).toBe(525);
     expect(posted.delayMs).toBe(330);
+  });
+
+  it('con zoom profundo pide al worker el tamaño real del recorte', async () => {
+    const worker = new FakeWorker();
+    const result = await exportGif({
+      ...baseOptions(worker),
+      crop: { x: 100, y: 100, w: 316, h: 259 },
+      zoomed: true,
+    });
+    const posted = worker.posted as { width: number; height: number };
+    expect(posted.width).toBe(316);
+    expect(posted.height).toBe(259);
+    expect(result.width).toBe(316);
+    expect(result.height).toBe(259);
+    expect(result.filename).toBe('GOES19_Per_20261225_1430_3h_zoom.gif');
+  });
+
+  it('en 24 h exporta un frame cada 20 min a 2 fps para reducir el peso', async () => {
+    const worker = new FakeWorker();
+    const refs24 = [0, 1, 2, 3, 4].map((i) => ({
+      slotUtcMs: Date.UTC(2026, 11, 24, 13, 50) + i * 600_000,
+      url: `u${i}`,
+    }));
+    const result = await exportGif({
+      ...baseOptions(worker),
+      refs: refs24,
+      mode: '24h',
+      endUtcMs: refs24[4].slotUtcMs,
+    });
+    const posted = worker.posted as {
+      frames: Array<{ blob: Blob; stamp: string }>;
+      delayMs: number;
+    };
+    expect(posted.frames).toHaveLength(3);
+    expect(posted.frames.map((frame) => frame.stamp)).toEqual([
+      '24/12/2026 · 08:50 PERÚ',
+      '24/12/2026 · 09:10 PERÚ',
+      '24/12/2026 · 09:30 PERÚ',
+    ]);
+    expect(posted.delayMs).toBe(500);
+    expect(result.filename).toBe('GOES19_Per_20261224_1430_24h.gif');
   });
 
   it('rechaza si el worker informa error', async () => {

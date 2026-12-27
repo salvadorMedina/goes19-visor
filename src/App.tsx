@@ -8,24 +8,41 @@ import { Timeline } from './ui/Timeline';
 import { Controls } from './ui/Controls';
 import { SearchSheet } from './ui/SearchSheet';
 import { ThemeSheet } from './ui/ThemeSheet';
+import { HelpSheet } from './ui/HelpSheet';
+import { GuideOverlay } from './ui/GuideOverlay';
 import { ActionSheet } from './ui/ActionSheet';
 import { Toast, type ToastMessage } from './ui/Toast';
 import { useElementSize } from './ui/useElementSize';
 import { useViewportGestures } from './ui/useViewportGestures';
-import { getProduct } from './domain/products';
+import { getProduct, type ProductId } from './domain/products';
 import { SLOT_COUNTS } from './domain/windows';
 import { formatPeruDayMonth, formatPeruTime, floorTo10Utc } from './domain/time';
 import { SOURCE_HEIGHT, SOURCE_WIDTH } from './domain/viewport';
 import { loadSettings, resolveTheme, saveSettings, type Settings } from './state/settings';
+import { hasSeenGuide, markGuideSeen } from './state/guide';
 import { usePlayer } from './state/usePlayer';
 import { createMemoryFrameCache, openFrameCache, type FrameCache } from './data/frameCache';
 import { NetworkError, loadFrames, type FrameRef } from './data/frameRepository';
-import { decodeSequence, releaseBitmaps } from './data/frameDecoder';
-import { computeExportCrop, exportGif } from './export/exportGif';
+import { createFrameImageStore, type FrameImageStore } from './data/frameImageStore';
+import { computeExportCrop, exportGif, selectExportFrames } from './export/exportGif';
 import { saveAndShareGif, type SaveGifResult } from './platform/saveGif';
+
+const PREFETCH_AHEAD = 3;
+const PREFETCH_BEHIND = 1;
 
 function isAbortError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError';
+}
+
+function preloadAround(store: FrameImageStore, frames: FrameRef[], index: number): void {
+  const count = frames.length;
+  if (count <= 1) return;
+  for (let k = 1; k <= PREFETCH_AHEAD; k++) {
+    store.preload(frames[(index + k) % count].url);
+  }
+  for (let k = 1; k <= PREFETCH_BEHIND; k++) {
+    store.preload(frames[(index - k + count) % count].url);
+  }
 }
 
 function notifySaveResult(
@@ -48,12 +65,15 @@ export default function App() {
   const [themeSheetOpen, setThemeSheetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [exportSheetOpen, setExportSheetOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [cleanView, setCleanView] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [pastEndUtcMs, setPastEndUtcMs] = useState<number | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [cache, setCache] = useState<FrameCache | null>(null);
   const [frames, setFrames] = useState<FrameRef[]>([]);
-  const [bitmaps, setBitmaps] = useState<ImageBitmap[]>([]);
+  const [displayedBitmap, setDisplayedBitmap] = useState<ImageBitmap | null>(null);
   const [sequenceToken, setSequenceToken] = useState(0);
   const [status, setStatus] = useState<ViewerStatus>(() => ({
     kind: 'loading',
@@ -62,10 +82,12 @@ export default function App() {
   const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  const bitmapsRef = useRef<ImageBitmap[]>([]);
+  const cacheRef = useRef<FrameCache | null>(null);
+  const storeRef = useRef<FrameImageStore | null>(null);
   const exportControllerRef = useRef<AbortController | null>(null);
   const viewerRef = useRef<HTMLDivElement | null>(null);
   const toastIdRef = useRef(0);
+  const guideAutoRef = useRef(false);
 
   const product = getProduct(settings.productId);
   const endUtcMs = pastEndUtcMs ?? floorTo10Utc(nowMs);
@@ -95,12 +117,19 @@ export default function App() {
   }, [settings.theme]);
 
   // Abre la caché de frames (IndexedDB con fallback en memoria).
+  // Las imágenes nunca se conservan entre aperturas: se limpia lo que haya quedado de una sesión anterior.
   useEffect(() => {
     let alive = true;
     let opened: FrameCache | null = null;
     (async () => {
       try {
-        opened = await openFrameCache();
+        const db = await openFrameCache();
+        try {
+          await db.clear();
+        } catch {
+          // si falla la limpieza, se sigue usando la caché de la sesión
+        }
+        opened = db;
       } catch {
         opened = createMemoryFrameCache();
       }
@@ -108,37 +137,48 @@ export default function App() {
         opened.close();
         return;
       }
+      cacheRef.current = opened;
       setCache(opened);
     })();
     return () => {
       alive = false;
+      if (cacheRef.current === opened) cacheRef.current = null;
       opened?.close();
     };
   }, []);
 
-  const replaceBitmaps = useCallback((next: ImageBitmap[]) => {
-    const previous = bitmapsRef.current;
-    bitmapsRef.current = next;
-    setBitmaps(next);
-    if (previous.length > 0) releaseBitmaps(previous);
+  // Al cerrar la página se intenta borrar la caché de imágenes (el próximo inicio limpia igual).
+  useEffect(() => {
+    const handlePageHide = () => {
+      const active = cacheRef.current;
+      if (!active) return;
+      void active.clear().catch(() => undefined);
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => window.removeEventListener('pagehide', handlePageHide);
   }, []);
 
   useEffect(
     () => () => {
-      releaseBitmaps(bitmapsRef.current);
-      bitmapsRef.current = [];
       exportControllerRef.current?.abort();
     },
     [],
   );
 
-  // Carga de la secuencia: valida/descarga frames y los decodifica.
+  // Carga de la secuencia: valida/descarga frames y decodifica solo el último a resolución nativa.
   useEffect(() => {
     if (!cache) return;
     const controller = new AbortController();
     let disposed = false;
+    const coarse =
+      typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    const store = createFrameImageStore({
+      capacity: coarse ? 8 : 12,
+      getBlob: (url) => cache.get(url),
+    });
+    storeRef.current = store;
 
-    replaceBitmaps([]);
+    setDisplayedBitmap(null);
     setFrames([]);
     setStatus({
       kind: 'loading',
@@ -164,47 +204,35 @@ export default function App() {
         });
         if (disposed) return;
         if (refs.length === 0) {
-          replaceBitmaps([]);
+          setDisplayedBitmap(null);
           setFrames([]);
           setStatus({ kind: 'empty' });
           return;
         }
 
-        const blobs: Blob[] = [];
-        for (const ref of refs) {
-          const blob = await cache.get(ref.url);
-          if (disposed) return;
-          if (!blob) throw new Error('Frame no disponible en caché');
-          blobs.push(blob);
-        }
-
+        // Primero se decodifica el frame más reciente (el que se muestra al abrir).
         setStatus({
           kind: 'loading',
-          progress: { phase: 'decoding', done: 0, total: refs.length },
+          progress: { phase: 'decoding', done: 0, total: 1 },
         });
-        const decoded = await decodeSequence(blobs, {
-          signal: controller.signal,
-          onProgress: (p) => {
-            if (!disposed) {
-              setStatus({
-                kind: 'loading',
-                progress: { phase: 'decoding', done: p.done, total: p.total },
-              });
-            }
-          },
-        });
-        if (disposed) {
-          releaseBitmaps(decoded);
-          return;
+        const last = refs[refs.length - 1];
+        let bitmap: ImageBitmap;
+        try {
+          bitmap = await store.get(last.url);
+        } catch (error) {
+          if (disposed || isAbortError(error)) return;
+          throw error;
         }
+        if (disposed || storeRef.current !== store) return;
 
-        replaceBitmaps(decoded);
+        setDisplayedBitmap(bitmap);
         setFrames(refs);
         setSequenceToken((n) => n + 1);
         setStatus({ kind: 'ready' });
+        preloadAround(store, refs, refs.length - 1);
       } catch (error) {
         if (disposed || isAbortError(error)) return;
-        replaceBitmaps([]);
+        setDisplayedBitmap(null);
         setFrames([]);
         setStatus({
           kind: 'error',
@@ -219,14 +247,46 @@ export default function App() {
     return () => {
       disposed = true;
       controller.abort();
+      store.clear();
+      if (storeRef.current === store) storeRef.current = null;
     };
-  }, [cache, product, settings.mode, endUtcMs, reloadToken, replaceBitmaps]);
+  }, [cache, product, settings.mode, endUtcMs, reloadToken]);
 
   const player = usePlayer(frames.length, sequenceToken, {
     initialSpeed: settings.speed,
     onSpeedChange: (speed) =>
       setSettings((prev) => (prev.speed === speed ? prev : { ...prev, speed })),
   });
+
+  // Muestra el frame actual decodificado a resolución nativa; si no está, lo decodifica bajo demanda.
+  useEffect(() => {
+    if (status.kind !== 'ready' || frames.length === 0) return;
+    const store = storeRef.current;
+    if (!store) return;
+    const frame = frames[player.index];
+    if (!frame) return;
+
+    preloadAround(store, frames, player.index);
+    const cached = store.peek(frame.url);
+    if (cached) {
+      setDisplayedBitmap(cached);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      store
+        .get(frame.url)
+        .then((bitmap) => {
+          if (!cancelled) setDisplayedBitmap(bitmap);
+        })
+        .catch(() => undefined);
+    }, 16);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [frames, player.index, status.kind]);
 
   const viewerSize = useElementSize(viewerRef);
   const gestures = useViewportGestures({
@@ -249,6 +309,17 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // Guía automática solo en la primera visita, cuando la primera carga terminó.
+  useEffect(() => {
+    if (guideAutoRef.current) return;
+    if (status.kind === 'loading') return;
+    guideAutoRef.current = true;
+    if (!hasSeenGuide()) {
+      markGuideSeen();
+      setGuideOpen(true);
+    }
+  }, [status.kind]);
+
   const { pause, toggle: togglePlayback, stepBy } = player;
   const { zoomBy, reset: resetZoom } = gestures;
 
@@ -256,7 +327,7 @@ export default function App() {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (searchOpen || themeSheetOpen || exportSheetOpen) return;
+      if (searchOpen || themeSheetOpen || exportSheetOpen || helpOpen || guideOpen) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target?.closest('input, select, textarea, [contenteditable="true"], [role="dialog"]')) {
         return;
@@ -284,10 +355,21 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [searchOpen, themeSheetOpen, exportSheetOpen, togglePlayback, stepBy, zoomBy, resetZoom]);
+  }, [
+    searchOpen,
+    themeSheetOpen,
+    exportSheetOpen,
+    helpOpen,
+    guideOpen,
+    togglePlayback,
+    stepBy,
+    zoomBy,
+    resetZoom,
+  ]);
 
   const goToNow = useCallback(() => {
     pause();
+    setCleanView(false);
     setPastEndUtcMs(null);
     setNowMs(Date.now());
     setReloadToken((n) => n + 1);
@@ -299,7 +381,25 @@ export default function App() {
 
   const handleSearchApply = (endUtc: number) => {
     player.pause();
+    setCleanView(false);
     setPastEndUtcMs(endUtc);
+  };
+
+  const handleProductChange = (productId: ProductId) => {
+    setCleanView(false);
+    setSettings((prev) => ({ ...prev, productId }));
+  };
+
+  const handleModeChange = (mode: Settings['mode']) => {
+    setCleanView(false);
+    setSettings((prev) => ({ ...prev, mode }));
+  };
+
+  const handleRepeatGuide = () => {
+    setHelpOpen(false);
+    setCleanView(false);
+    markGuideSeen();
+    setGuideOpen(true);
   };
 
   async function runExport(fullFrame: boolean) {
@@ -311,7 +411,8 @@ export default function App() {
       : { x: 0, y: 0, w: SOURCE_WIDTH, h: SOURCE_HEIGHT };
     const controller = new AbortController();
     exportControllerRef.current = controller;
-    setExportProgress({ phase: 'encoding', done: 0, total: frames.length });
+    const exportCount = selectExportFrames(frames, settings.mode).length;
+    setExportProgress({ phase: 'encoding', done: 0, total: exportCount });
     try {
       const result = await exportGif({
         refs: frames,
@@ -327,7 +428,7 @@ export default function App() {
       });
       // Si se canceló justo al terminar la codificación, no se guarda ni comparte.
       if (controller.signal.aborted) return;
-      setExportProgress({ phase: 'saving', done: frames.length, total: frames.length });
+      setExportProgress({ phase: 'saving', done: exportCount, total: exportCount });
       const saved = await saveAndShareGif(result.blob, result.filename);
       if (!controller.signal.aborted) notifySaveResult(saved, showToast);
     } catch (error) {
@@ -354,6 +455,7 @@ export default function App() {
       <TopBar
         theme={settings.theme}
         busy={status.kind === 'loading'}
+        onHelpClick={() => setHelpOpen(true)}
         onThemeClick={() => setThemeSheetOpen(true)}
         onReset={goToNow}
       />
@@ -362,7 +464,7 @@ export default function App() {
         <div className="past-banner" role="status">
           <span className="past-banner__info">
             <Clock size={14} aria-hidden="true" />
-            Hasta {formatPeruDayMonth(pastEndUtcMs)} · {formatPeruTime(pastEndUtcMs)} PET
+            Hasta {formatPeruDayMonth(pastEndUtcMs)} · {formatPeruTime(pastEndUtcMs)} PERÚ
           </span>
           <button type="button" className="past-banner__btn" onClick={goToNow}>
             Volver a ahora
@@ -373,21 +475,20 @@ export default function App() {
       <main className="stage">
         <section className="stage__main">
           <div className="stage__visual">
-            <ProductPicker
-              value={settings.productId}
-              onChange={(productId) => setSettings((prev) => ({ ...prev, productId }))}
-            />
+            <ProductPicker value={settings.productId} onChange={handleProductChange} />
 
             <Viewer
               surfaceRef={viewerRef}
-              bitmaps={bitmaps}
+              bitmap={displayedBitmap}
               frames={frames}
               index={player.index}
               viewport={gestures.viewport}
               status={status}
+              cleanView={cleanView}
               exportProgress={exportProgress}
               onZoomBy={gestures.zoomBy}
               onResetZoom={gestures.reset}
+              onToggleCleanView={() => setCleanView((value) => !value)}
               onRetry={handleRetry}
               onCancelExport={() => exportControllerRef.current?.abort()}
             />
@@ -396,10 +497,7 @@ export default function App() {
 
         <aside className="stage__side">
           <div className="panel">
-            <ModeSwitch
-              value={settings.mode}
-              onChange={(mode) => setSettings((prev) => ({ ...prev, mode }))}
-            />
+            <ModeSwitch value={settings.mode} onChange={handleModeChange} />
             <Timeline
               frames={frames}
               index={player.index}
@@ -457,11 +555,19 @@ export default function App() {
         </aside>
       </main>
 
+      <footer className="footer">Datos: SENAMHI · Creado por @SalvadorMedina</footer>
+
       <ThemeSheet
         open={themeSheetOpen}
         value={settings.theme}
         onChange={(theme) => setSettings((prev) => ({ ...prev, theme }))}
         onClose={() => setThemeSheetOpen(false)}
+      />
+
+      <HelpSheet
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        onRepeatGuide={handleRepeatGuide}
       />
 
       <SearchSheet
@@ -489,7 +595,7 @@ export default function App() {
           {
             key: 'current',
             label: `Vista actual (${zoomLabel})`,
-            sublabel: 'Recorta lo que ves en pantalla',
+            sublabel: 'Recorte a resolución real',
             icon: <Maximize2 size={19} aria-hidden="true" />,
             onSelect: () => {
               void runExport(false);
@@ -497,6 +603,8 @@ export default function App() {
           },
         ]}
       />
+
+      {guideOpen ? <GuideOverlay onClose={() => setGuideOpen(false)} /> : null}
 
       <Toast toast={toast} />
     </div>

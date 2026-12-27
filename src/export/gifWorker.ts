@@ -16,14 +16,17 @@ scope.onmessage = async (event: MessageEvent<EncodeRequest>) => {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('No se pudo crear el canvas para el GIF');
 
-    const stream = createGifStream(delayMs);
+    const stream = createGifStream({ delayMs, optimizeTransparency: true });
+    const needsResize = width !== crop.w || height !== crop.h;
     for (let i = 0; i < frames.length; i++) {
       const frame = frames[i];
-      const bitmap = await createImageBitmap(frame.blob, crop.x, crop.y, crop.w, crop.h, {
-        resizeWidth: width,
-        resizeHeight: height,
-        resizeQuality: 'high',
-      });
+      const bitmap = needsResize
+        ? await createImageBitmap(frame.blob, crop.x, crop.y, crop.w, crop.h, {
+            resizeWidth: width,
+            resizeHeight: height,
+            resizeQuality: 'high',
+          })
+        : await createImageBitmap(frame.blob, crop.x, crop.y, crop.w, crop.h);
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, width, height);
       ctx.drawImage(bitmap, 0, 0, width, height);

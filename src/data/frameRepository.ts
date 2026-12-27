@@ -75,7 +75,12 @@ export async function loadFrames(options: LoadFramesOptions): Promise<FrameRef[]
 
     let response: Response;
     try {
-      response = await fetchImpl(url, { method: 'GET', signal: inner.signal });
+      // no-store: las imágenes no deben quedar en la caché HTTP del navegador.
+      response = await fetchImpl(url, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: inner.signal,
+      });
     } catch (error) {
       if (isAbortError(error) || signal?.aborted) throw abortError();
       throw new NetworkError();

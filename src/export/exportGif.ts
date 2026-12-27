@@ -1,3 +1,4 @@
+import type { FrameRef } from '../data/frameRepository';
 import { formatPeruGifStamp } from '../domain/time';
 import type { ProductId } from '../domain/products';
 import type { Mode } from '../domain/windows';
@@ -13,6 +14,14 @@ import type { EncodeRequest, ExportGifOptions, ExportGifResult, WorkerResponse }
 
 export const GIF_WIDTH = 640;
 export const GIF_HEIGHT = 525;
+/** En 24 h se exporta un frame cada 20 min a 2 fps para reducir el peso del GIF. */
+export const GIF_24H_DELAY_MS = 500;
+
+/** En 24 h toma un frame sí y uno no (siempre conserva el último). En 3 h usa todos. */
+export function selectExportFrames(refs: FrameRef[], mode: Mode): FrameRef[] {
+  if (mode !== '24h') return refs;
+  return refs.filter((_, index) => (refs.length - 1 - index) % 2 === 0);
+}
 
 export function gifFilename(productId: ProductId, endUtcMs: number, mode: Mode, zoomed: boolean): string {
   const d = new Date(endUtcMs);
@@ -41,6 +50,17 @@ export function computeExportCrop(
   return { x, y, w, h };
 }
 
+/**
+ * Tamaño de salida del GIF: como máximo 640×525; si el recorte (zoom) mide menos
+ * de 640 px de origen se usa su resolución real para no inventar píxeles ni peso.
+ */
+export function gifOutputSize(crop: SourceRect): { width: number; height: number } {
+  const width = Math.max(2, Math.min(GIF_WIDTH, Math.round(crop.w)));
+  if (width >= GIF_WIDTH) return { width: GIF_WIDTH, height: GIF_HEIGHT };
+  const height = Math.max(2, Math.round((width * crop.h) / crop.w));
+  return { width, height };
+}
+
 function abortError(): DOMException {
   return new DOMException('Exportación cancelada', 'AbortError');
 }
@@ -54,8 +74,9 @@ export async function exportGif(options: ExportGifOptions): Promise<ExportGifRes
   if (refs.length === 0) throw new Error('No hay frames para exportar');
   if (signal?.aborted) throw abortError();
 
+  const selected = selectExportFrames(refs, mode);
   const frames: Array<{ blob: Blob; stamp: string }> = [];
-  for (const ref of refs) {
+  for (const ref of selected) {
     if (signal?.aborted) throw abortError();
     const blob = await getBlob(ref.url);
     if (!blob) throw new Error('No se encontró un frame en la caché');
@@ -64,6 +85,7 @@ export async function exportGif(options: ExportGifOptions): Promise<ExportGifRes
   if (signal?.aborted) throw abortError();
 
   const worker = options.workerFactory ? options.workerFactory() : defaultWorkerFactory();
+  const { width, height } = gifOutputSize(crop);
 
   return await new Promise<ExportGifResult>((resolve, reject) => {
     let settled = false;
@@ -96,8 +118,8 @@ export async function exportGif(options: ExportGifOptions): Promise<ExportGifRes
           resolve({
             blob: new Blob([message.buffer], { type: 'image/gif' }),
             filename: gifFilename(productId, endUtcMs, mode, zoomed),
-            width: GIF_WIDTH,
-            height: GIF_HEIGHT,
+            width,
+            height,
           }),
         );
       } else if (message.type === 'error') {
@@ -111,10 +133,10 @@ export async function exportGif(options: ExportGifOptions): Promise<ExportGifRes
     const request: EncodeRequest = {
       type: 'encode',
       frames,
-      width: GIF_WIDTH,
-      height: GIF_HEIGHT,
+      width,
+      height,
       crop,
-      delayMs: GIF_DELAY_MS,
+      delayMs: mode === '24h' ? GIF_24H_DELAY_MS : GIF_DELAY_MS,
     };
     worker.postMessage(request);
   });

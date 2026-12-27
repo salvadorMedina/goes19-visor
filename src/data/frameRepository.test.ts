@@ -33,7 +33,7 @@ describe('loadFrames', () => {
     const missing = new Set([2, 5]);
     const notImage = new Set([7]);
     const progress: Array<{ done: number; total: number }> = [];
-    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const index = slotFromUrl(String(input));
       if (missing.has(index)) return html404();
       if (notImage.has(index)) {
@@ -59,6 +59,7 @@ describe('loadFrames', () => {
     expect(refs[0].slotUtcMs).toBe(slots[0]);
     expect(progress.at(-1)).toEqual({ done: 18, total: 18 });
     expect(progress.every((p) => p.total === 18)).toBe(true);
+    expect(fetchImpl.mock.calls[0][1]).toMatchObject({ cache: 'no-store' });
     // Los negativos no se cachean.
     expect(await cache.get(buildFrameUrl(product, slots[2]))).toBeUndefined();
     expect((await cache.stats()).count).toBe(15);

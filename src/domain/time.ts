@@ -44,7 +44,7 @@ export function formatPeruDayMonth(ms: number): string {
 }
 
 export function formatPeruGifStamp(ms: number): string {
-  return `${formatPeruDate(ms)} · ${formatPeruTime(ms)} PET`;
+  return `${formatPeruDate(ms)} · ${formatPeruTime(ms)} PERÚ`;
 }
 
 /** Valor `YYYY-MM-DD` en hora Perú para `<input type="date">`. */

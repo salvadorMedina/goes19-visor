@@ -25,7 +25,7 @@ describe('time', () => {
     expect(formatPeruTime(slot)).toBe('08:20');
     expect(formatPeruDate(slot)).toBe('25/12/2026');
     expect(formatPeruDateTime(slot)).toBe('25/12/2026 08:20');
-    expect(formatPeruGifStamp(slot)).toBe('25/12/2026 · 08:20 PET');
+    expect(formatPeruGifStamp(slot)).toBe('25/12/2026 · 08:20 PERÚ');
     expect(formatPeruDayMonth(slot)).toBe('25 dic');
   });
 

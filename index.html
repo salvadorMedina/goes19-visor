@@ -22,7 +22,9 @@
     <script>
       (function () {
         try {
-          var raw = localStorage.getItem('goes19-settings-v1');
+          var raw =
+            localStorage.getItem('goes19-settings-v2') ||
+            localStorage.getItem('goes19-settings-v1');
           var theme = raw ? JSON.parse(raw).theme : 'auto';
           if (theme !== 'light' && theme !== 'dark') {
             theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

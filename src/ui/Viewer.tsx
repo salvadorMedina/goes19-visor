@@ -1,8 +1,14 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { Eye, EyeOff, Minus, Plus } from 'lucide-react';
 import type { FrameRef } from '../data/frameRepository';
 import { formatPeruDate, formatPeruTime } from '../domain/time';
-import { MAX_SCALE, MIN_SCALE, type Viewport } from '../domain/viewport';
+import {
+  MAX_SCALE,
+  MIN_SCALE,
+  SOURCE_HEIGHT,
+  SOURCE_WIDTH,
+  type Viewport,
+} from '../domain/viewport';
 
 export interface ViewerProgress {
   phase: 'frames' | 'decoding';
@@ -24,14 +30,16 @@ export interface ExportProgress {
 
 interface ViewerProps {
   surfaceRef: RefObject<HTMLDivElement | null>;
-  bitmaps: ImageBitmap[];
+  bitmap: ImageBitmap | null;
   frames: FrameRef[];
   index: number;
   viewport: Viewport;
   status: ViewerStatus;
+  cleanView: boolean;
   exportProgress: ExportProgress | null;
   onZoomBy: (factor: number) => void;
   onResetZoom: () => void;
+  onToggleCleanView: () => void;
   onRetry: () => void;
   onCancelExport: () => void;
 }
@@ -42,14 +50,16 @@ export function formatScaleLabel(scale: number): string {
 
 export function Viewer({
   surfaceRef,
-  bitmaps,
+  bitmap,
   frames,
   index,
   viewport,
   status,
+  cleanView,
   exportProgress,
   onZoomBy,
   onResetZoom,
+  onToggleCleanView,
   onRetry,
   onCancelExport,
 }: ViewerProps) {
@@ -58,8 +68,7 @@ export function Viewer({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const bitmap = bitmaps[index];
-    if (!canvas || !bitmap) return;
+    if (!canvas) return;
     let ctx: CanvasRenderingContext2D | null = null;
     try {
       ctx = canvas.getContext('2d');
@@ -67,11 +76,12 @@ export function Viewer({
       ctx = null;
     }
     if (!ctx) return;
-    if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
-    if (canvas.height !== bitmap.height) canvas.height = bitmap.height;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!bitmap) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
     ctx.drawImage(bitmap, 0, 0);
-  }, [bitmaps, index]);
+  }, [bitmap]);
 
   const canZoomOut = viewport.scale > MIN_SCALE + 0.001;
   const canZoomIn = viewport.scale < MAX_SCALE - 0.001;
@@ -85,6 +95,8 @@ export function Viewer({
       <div className="viewer__surface" ref={surfaceRef} data-testid="viewer-surface">
         <canvas
           ref={canvasRef}
+          width={SOURCE_WIDTH}
+          height={SOURCE_HEIGHT}
           className="viewer__canvas"
           role="img"
           aria-label={label}
@@ -96,40 +108,62 @@ export function Viewer({
 
       {frame && status.kind === 'ready' ? (
         <>
-          <div className="viewer__badge viewer__time" data-testid="frame-time">
-            <span className="viewer__time-main">{formatPeruTime(frame.slotUtcMs)} PET</span>
-            <span className="viewer__time-date">{formatPeruDate(frame.slotUtcMs)}</span>
-          </div>
-          <div className="viewer__badge viewer__counter" data-testid="frame-counter">
-            {index + 1}/{frames.length}
-          </div>
-          <div className="viewer__zoom" role="group" aria-label="Zoom">
+          {!cleanView ? (
+            <>
+              <div className="viewer__badge viewer__time" data-testid="frame-time">
+                <span className="viewer__time-main">{formatPeruTime(frame.slotUtcMs)} PERÚ</span>
+                <span className="viewer__time-date">{formatPeruDate(frame.slotUtcMs)}</span>
+              </div>
+              <div className="viewer__badge viewer__counter" data-testid="frame-counter">
+                {index + 1}/{frames.length}
+              </div>
+            </>
+          ) : null}
+
+          <div className="viewer__tools">
+            {!cleanView ? (
+              <div className="viewer__zoom" role="group" aria-label="Zoom">
+                <button
+                  type="button"
+                  className="viewer__zoom-btn"
+                  aria-label="Alejar"
+                  onClick={() => onZoomBy(1 / 1.25)}
+                  disabled={!canZoomOut}
+                >
+                  <Minus size={18} strokeWidth={2.4} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="viewer__zoom-btn viewer__zoom-label"
+                  aria-label="Restablecer zoom a 1x"
+                  onClick={onResetZoom}
+                  disabled={!canZoomOut}
+                >
+                  {formatScaleLabel(viewport.scale)}
+                </button>
+                <button
+                  type="button"
+                  className="viewer__zoom-btn"
+                  aria-label="Acercar"
+                  onClick={() => onZoomBy(1.25)}
+                  disabled={!canZoomIn}
+                >
+                  <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
             <button
               type="button"
-              className="viewer__zoom-btn"
-              aria-label="Alejar"
-              onClick={() => onZoomBy(1 / 1.25)}
-              disabled={!canZoomOut}
+              className={`viewer__clean-btn${cleanView ? ' viewer__clean-btn--active' : ''}`}
+              aria-label={cleanView ? 'Mostrar controles de la imagen' : 'Despejar pantalla'}
+              aria-pressed={cleanView}
+              onClick={onToggleCleanView}
             >
-              <Minus size={18} strokeWidth={2.4} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="viewer__zoom-btn viewer__zoom-label"
-              aria-label="Restablecer zoom a 1x"
-              onClick={onResetZoom}
-              disabled={!canZoomOut}
-            >
-              {formatScaleLabel(viewport.scale)}
-            </button>
-            <button
-              type="button"
-              className="viewer__zoom-btn"
-              aria-label="Acercar"
-              onClick={() => onZoomBy(1.25)}
-              disabled={!canZoomIn}
-            >
-              <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
+              {cleanView ? (
+                <Eye size={20} strokeWidth={2.1} aria-hidden="true" />
+              ) : (
+                <EyeOff size={20} strokeWidth={2.1} aria-hidden="true" />
+              )}
             </button>
           </div>
         </>
@@ -139,25 +173,31 @@ export function Viewer({
         <div className="viewer__overlay" role="status" aria-live="polite">
           <div className="viewer__spinner" aria-hidden="true" />
           <div className="viewer__overlay-title">
-            {status.progress.phase === 'decoding' ? 'Preparando secuencia' : 'Cargando imágenes'}
+            {status.progress.phase === 'decoding' ? 'Preparando imagen' : 'Cargando imágenes'}
           </div>
-          <div
-            className="progress"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={status.progress.total}
-            aria-valuenow={status.progress.done}
-          >
-            <div
-              className="progress__bar"
-              style={{
-                width: `${progressPercent(status.progress.done, status.progress.total)}%`,
-              }}
-            />
-          </div>
-          <div className="viewer__overlay-sub">
-            {status.progress.done} de {status.progress.total}
-          </div>
+          {status.progress.phase === 'frames' ? (
+            <>
+              <div
+                className="progress"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={status.progress.total}
+                aria-valuenow={status.progress.done}
+              >
+                <div
+                  className="progress__bar"
+                  style={{
+                    width: `${progressPercent(status.progress.done, status.progress.total)}%`,
+                  }}
+                />
+              </div>
+              <div className="viewer__overlay-sub">
+                {status.progress.done} de {status.progress.total}
+              </div>
+            </>
+          ) : (
+            <div className="viewer__overlay-sub">Resolución completa</div>
+          )}
         </div>
       ) : null}
 

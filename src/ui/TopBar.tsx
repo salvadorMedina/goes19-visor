@@ -1,14 +1,15 @@
-import { Moon, RotateCw, Sun, SunMoon } from 'lucide-react';
+import { CircleHelp, Moon, RotateCw, Sun, SunMoon } from 'lucide-react';
 import type { ThemePreference } from '../state/settings';
 
 interface TopBarProps {
   theme: ThemePreference;
   busy: boolean;
+  onHelpClick: () => void;
   onThemeClick: () => void;
   onReset: () => void;
 }
 
-export function TopBar({ theme, busy, onThemeClick, onReset }: TopBarProps) {
+export function TopBar({ theme, busy, onHelpClick, onThemeClick, onReset }: TopBarProps) {
   const themeName = theme === 'auto' ? 'Automático' : theme === 'light' ? 'Claro' : 'Oscuro';
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : SunMoon;
 
@@ -19,6 +20,14 @@ export function TopBar({ theme, busy, onThemeClick, onReset }: TopBarProps) {
         <p className="topbar__subtitle">Satélite · SENAMHI</p>
       </div>
       <div className="topbar__actions">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Ayuda: qué estás viendo"
+          onClick={onHelpClick}
+        >
+          <CircleHelp size={20} strokeWidth={2.1} aria-hidden="true" />
+        </button>
         <button
           type="button"
           className="icon-btn"

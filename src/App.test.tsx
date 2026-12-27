@@ -1,9 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
-import { getProduct } from './domain/products';
+import { getProduct, type ProductId } from './domain/products';
 import { buildFrameUrl, slotsForWindow, type Mode } from './domain/windows';
 import { floorTo10Utc, peruDateTimeToUtc } from './domain/time';
+import { openFrameCache } from './data/frameCache';
 import { NetworkError, loadFrames, type FrameRef } from './data/frameRepository';
 import { exportGif } from './export/exportGif';
 import { saveAndShareGif, type SaveGifResult } from './platform/saveGif';
@@ -27,15 +28,25 @@ vi.mock('./data/frameRepository', async (importOriginal) => {
   return { ...actual, loadFrames: vi.fn() };
 });
 
-vi.mock('./data/frameDecoder', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./data/frameDecoder')>();
-  return {
-    ...actual,
-    decodeSequence: vi.fn(async (blobs: Blob[]) =>
-      blobs.map(() => ({ width: 512, height: 420, close: vi.fn() })),
-    ),
-  };
-});
+vi.mock('./data/frameImageStore', () => ({
+  createFrameImageStore: vi.fn(() => {
+    const cache = new Map<string, ImageBitmap>();
+    const makeBitmap = () =>
+      ({ width: 1581, height: 1296, close: vi.fn() }) as unknown as ImageBitmap;
+    return {
+      get: vi.fn(async (url: string) => {
+        if (!cache.has(url)) cache.set(url, makeBitmap());
+        return cache.get(url)!;
+      }),
+      peek: vi.fn((url: string) => cache.get(url)),
+      preload: vi.fn((url: string) => {
+        if (!cache.has(url)) cache.set(url, makeBitmap());
+      }),
+      clear: vi.fn(() => cache.clear()),
+      size: vi.fn(() => cache.size),
+    };
+  }),
+}));
 
 vi.mock('./export/exportGif', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./export/exportGif')>();
@@ -57,10 +68,11 @@ vi.mock('./platform/saveGif', () => ({
 const T = Date.UTC(2026, 11, 25, 14, 43); // 09:43 hora Perú
 
 const loadFramesMock = vi.mocked(loadFrames);
+const openCacheMock = vi.mocked(openFrameCache);
 const exportGifMock = vi.mocked(exportGif);
 const saveGifMock = vi.mocked(saveAndShareGif);
 
-function refsFor(productId: Parameters<typeof getProduct>[0], endUtcMs: number, mode: Mode): FrameRef[] {
+function refsFor(productId: ProductId, endUtcMs: number, mode: Mode): FrameRef[] {
   const product = getProduct(productId);
   return slotsForWindow(endUtcMs, mode)
     .slice(-3)
@@ -74,6 +86,7 @@ async function waitReady(counter = '3/3') {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  localStorage.setItem('goes19-guide-v1', '1'); // por defecto la guía ya fue vista
   delete document.documentElement.dataset.theme;
   vi.spyOn(Date, 'now').mockReturnValue(T);
   loadFramesMock.mockImplementation(async ({ product, endUtcMs, mode }) =>
@@ -86,20 +99,23 @@ afterEach(() => {
 });
 
 describe('App', () => {
-  it('carga por defecto Perú en modo 24 horas y muestra el último frame', async () => {
+  it('carga por defecto Perú en modo 3 horas, muestra el último frame y el footer', async () => {
     render(<App />);
     await waitReady();
 
     expect(loadFramesMock).toHaveBeenCalledTimes(1);
     const options = loadFramesMock.mock.calls[0][0];
     expect(options.product.id).toBe('Per');
-    expect(options.mode).toBe('24h');
+    expect(options.mode).toBe('3h');
     expect(options.endUtcMs).toBe(floorTo10Utc(T));
 
-    expect(screen.getByTestId('frame-time')).toHaveTextContent('09:40 PET');
+    expect(screen.getByTestId('frame-time')).toHaveTextContent('09:40 PERÚ');
     expect(screen.getByTestId('frame-time')).toHaveTextContent('25/12/2026');
     expect(screen.getByRole('button', { name: 'Perú' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '24 horas' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '3 horas' })).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByText('Datos: SENAMHI · Creado por @SalvadorMedina'),
+    ).toBeInTheDocument();
   });
 
   it('cambia de producto y de modo, y recarga con la ventana pedida', async () => {
@@ -110,18 +126,21 @@ describe('App', () => {
     await waitFor(() => {
       const last = loadFramesMock.mock.calls.at(-1)![0];
       expect(last.product.id).toBe('NPe');
-      expect(last.mode).toBe('24h');
-    });
-    await waitReady();
-
-    fireEvent.click(screen.getByRole('button', { name: '3 horas' }));
-    await waitFor(() => {
-      const last = loadFramesMock.mock.calls.at(-1)![0];
-      expect(last.product.id).toBe('NPe');
       expect(last.mode).toBe('3h');
     });
     await waitReady();
-    expect(screen.getByRole('button', { name: '3 horas' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: '24 horas' }));
+    await waitFor(() => {
+      const last = loadFramesMock.mock.calls.at(-1)![0];
+      expect(last.product.id).toBe('NPe');
+      expect(last.mode).toBe('24h');
+    });
+    await waitReady();
+    expect(screen.getByRole('button', { name: '24 horas' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('Reiniciar recalcula la ventana con la hora más actual', async () => {
@@ -154,7 +173,7 @@ describe('App', () => {
     await waitFor(() => {
       expect(loadFramesMock.mock.calls.at(-1)![0].endUtcMs).toBe(expectedEnd);
     });
-    expect(await screen.findByText(/Hasta 20 dic · 09:40 PET/)).toBeInTheDocument();
+    expect(await screen.findByText(/Hasta 20 dic · 09:40 PERÚ/)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitReady();
 
@@ -200,7 +219,7 @@ describe('App', () => {
 
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
     expect(screen.getByRole('button', { name: 'Tema: Oscuro' })).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('goes19-settings-v1')!).theme).toBe('dark');
+    expect(JSON.parse(localStorage.getItem('goes19-settings-v2')!).theme).toBe('dark');
   });
 
   it('muestra Sin imágenes y permite reintentar tras un error de red', async () => {
@@ -227,6 +246,61 @@ describe('App', () => {
     expect(resetBtn()).toHaveTextContent('1.0×');
   });
 
+  it('el botón de despejar oculta solo los overlays del visor y deja solo ese botón', async () => {
+    render(<App />);
+    await waitReady();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Despejar pantalla' }));
+    expect(screen.queryByTestId('frame-time')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('frame-counter')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Acercar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Alejar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restablecer zoom a 1x' })).not.toBeInTheDocument();
+
+    const showBtn = screen.getByRole('button', { name: 'Mostrar controles de la imagen' });
+    expect(showBtn).toHaveAttribute('aria-pressed', 'true');
+    // El resto de controles sigue visible.
+    expect(screen.getByRole('button', { name: 'Reproducir' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Exportar GIF/ })).toBeInTheDocument();
+
+    fireEvent.click(showBtn);
+    expect(screen.getByTestId('frame-counter')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Acercar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Despejar pantalla' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('el modo despejado se quita al cambiar producto, modo, fecha o Reiniciar', async () => {
+    render(<App />);
+    await waitReady();
+    const clean = () => fireEvent.click(screen.getByRole('button', { name: 'Despejar pantalla' }));
+
+    clean();
+    fireEvent.click(screen.getByRole('button', { name: 'Perú Norte' }));
+    await waitReady();
+    expect(screen.getByTestId('frame-counter')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Despejar pantalla' })).toBeInTheDocument();
+
+    clean();
+    fireEvent.click(screen.getByRole('button', { name: '24 horas' }));
+    await waitReady();
+    expect(screen.getByTestId('frame-counter')).toBeInTheDocument();
+
+    clean();
+    fireEvent.click(screen.getByRole('button', { name: /Buscar fecha/ }));
+    fireEvent.change(screen.getByLabelText('Fecha de fin'), { target: { value: '2026-12-20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ver' }));
+    await waitReady();
+    expect(screen.getByTestId('frame-counter')).toBeInTheDocument();
+
+    clean();
+    fireEvent.click(screen.getByRole('button', { name: 'Reiniciar a la hora más actual' }));
+    await waitReady();
+    expect(screen.getByTestId('frame-counter')).toBeInTheDocument();
+  });
+
   it('exporta GIF directo cuando no hay zoom', async () => {
     render(<App />);
     await waitReady();
@@ -236,7 +310,7 @@ describe('App', () => {
     expect(exportGifMock.mock.calls[0][0]).toMatchObject({
       zoomed: false,
       productId: 'Per',
-      mode: '24h',
+      mode: '3h',
     });
     expect(await screen.findByText('GIF descargado')).toBeInTheDocument();
     expect(saveGifMock).toHaveBeenCalledTimes(1);
@@ -373,5 +447,81 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /Buscar fecha/ }));
     fireEvent.keyDown(window, { key: '+', code: 'Equal' });
     expect(zoomReset()).toHaveTextContent('1.0×');
+  });
+
+  it('la guía aparece sola la primera visita, avanza, se salta y no vuelve a salir', async () => {
+    localStorage.removeItem('goes19-guide-v1');
+    const { unmount } = render(<App />);
+    await waitReady();
+
+    const guide = await screen.findByRole('dialog', { name: 'Guía rápida' });
+    expect(within(guide).getByText('Paso 1 de 6')).toBeInTheDocument();
+    expect(within(guide).getByText('Mirá el satélite GOES-19')).toBeInTheDocument();
+    expect(localStorage.getItem('goes19-guide-v1')).toBe('1');
+
+    fireEvent.click(within(guide).getByRole('button', { name: /Siguiente/ }));
+    expect(within(guide).getByText('Paso 2 de 6')).toBeInTheDocument();
+    expect(within(guide).getByText('Elegí la región')).toBeInTheDocument();
+
+    fireEvent.click(within(guide).getByRole('button', { name: /Anterior/ }));
+    expect(within(guide).getByText('Paso 1 de 6')).toBeInTheDocument();
+
+    fireEvent.click(within(guide).getByRole('button', { name: 'Saltar' }));
+    expect(screen.queryByRole('dialog', { name: 'Guía rápida' })).not.toBeInTheDocument();
+
+    unmount();
+    render(<App />);
+    await waitReady();
+    expect(screen.queryByRole('dialog', { name: 'Guía rápida' })).not.toBeInTheDocument();
+  });
+
+  it('la guía llega al último paso y se cierra con Listo', async () => {
+    localStorage.removeItem('goes19-guide-v1');
+    render(<App />);
+    await waitReady();
+    const guide = await screen.findByRole('dialog', { name: 'Guía rápida' });
+    for (let i = 1; i < 6; i++) {
+      fireEvent.click(within(guide).getByRole('button', { name: /Siguiente/ }));
+    }
+    expect(within(guide).getByText('Paso 6 de 6')).toBeInTheDocument();
+    expect(within(guide).queryByRole('button', { name: /Siguiente/ })).not.toBeInTheDocument();
+    fireEvent.click(within(guide).getByRole('button', { name: 'Listo' }));
+    expect(screen.queryByRole('dialog', { name: 'Guía rápida' })).not.toBeInTheDocument();
+  });
+
+  it('el botón de ayuda muestra la explicación con imagen y permite repetir la guía', async () => {
+    render(<App />);
+    await waitReady();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ayuda: qué estás viendo' }));
+    const help = screen.getByRole('dialog', { name: '¿Qué estás viendo?' });
+    expect(within(help).getByText('¿Qué estás viendo?')).toBeInTheDocument();
+    expect(
+      within(help).getByRole('img', { name: /Ejemplo de imagen GOES-19 Canal 13 anotada/ }),
+    ).toBeInTheDocument();
+    expect(within(help).getByText('Canal 13 infrarrojo')).toBeInTheDocument();
+    expect(within(help).getByText(/consultá SENAMHI/)).toBeInTheDocument();
+
+    fireEvent.click(within(help).getByRole('button', { name: 'Repetir guía' }));
+    expect(screen.queryByRole('dialog', { name: '¿Qué estás viendo?' })).not.toBeInTheDocument();
+    const guide = screen.getByRole('dialog', { name: 'Guía rápida' });
+    expect(within(guide).getByText('Paso 1 de 6')).toBeInTheDocument();
+
+    fireEvent.click(within(guide).getByRole('button', { name: 'Saltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ayuda: qué estás viendo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    expect(screen.queryByRole('dialog', { name: '¿Qué estás viendo?' })).not.toBeInTheDocument();
+  });
+
+  it('limpia la caché de imágenes al abrir la página y al cerrarla', async () => {
+    render(<App />);
+    await waitReady();
+    const cache = await openCacheMock.mock.results[0].value;
+    expect(cache.clear).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(cache.clear).toHaveBeenCalledTimes(2);
   });
 });

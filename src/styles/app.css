@@ -330,11 +330,17 @@ kbd {
   padding: 6px 10px;
 }
 
-.viewer__zoom {
+.viewer__tools {
   position: absolute;
   z-index: 3;
   right: 10px;
   bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.viewer__zoom {
   display: flex;
   align-items: center;
   gap: 1px;
@@ -346,6 +352,38 @@ kbd {
   backdrop-filter: blur(14px) saturate(140%);
   color: #ffffff;
   touch-action: manipulation;
+}
+
+.viewer__clean-btn {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 14px;
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, opacity 0.2s ease, transform 0.12s ease;
+}
+
+.viewer__clean-btn:active {
+  transform: scale(0.94);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.viewer__clean-btn--active {
+  opacity: 0.6;
+}
+
+.viewer__clean-btn--active:hover,
+.viewer__clean-btn--active:focus-visible {
+  opacity: 1;
 }
 
 .viewer__zoom-btn {
@@ -1222,6 +1260,249 @@ kbd {
   to {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+}
+
+/* ───────── Footer ───────── */
+
+.footer {
+  margin-top: auto;
+  padding-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+}
+
+/* ───────── Ayuda ───────── */
+
+.help-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.help-content p {
+  margin: 0;
+}
+
+.help-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.help-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  border: 0.5px solid var(--separator);
+  background: #000000;
+}
+
+.help-figure figcaption {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* ───────── Guía paso a paso ───────── */
+
+.guide-root {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+
+.guide-blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+
+.guide-blocker--dim {
+  background: rgba(0, 0, 0, 0.58);
+}
+
+.guide-spotlight {
+  position: fixed;
+  z-index: 71;
+  border-radius: 18px;
+  box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.92), 0 0 0 9999px rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+  transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.guide-card {
+  position: fixed;
+  z-index: 72;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 16px);
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 24px));
+  max-height: min(70dvh, 460px);
+  overflow-y: auto;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  outline: none;
+  animation: guide-up 0.26s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+
+.guide-card--top {
+  top: calc(var(--safe-top) + 12px);
+  bottom: auto;
+  animation-name: guide-down;
+}
+
+.guide-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.guide-card__step {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--blue);
+}
+
+.guide-card__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.guide-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.guide-dot--active {
+  width: 16px;
+  border-radius: 3px;
+  background: var(--blue);
+}
+
+.guide-card__title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.guide-card__text {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.guide-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.guide-card__nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guide-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.2s ease;
+}
+
+.guide-btn:active {
+  transform: scale(0.97);
+}
+
+.guide-btn--ghost {
+  padding: 0 8px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.guide-btn--secondary {
+  background: var(--fill-tertiary);
+  color: var(--text);
+}
+
+.guide-btn--primary {
+  background: var(--blue);
+  color: var(--on-blue);
+  box-shadow: 0 6px 16px var(--blue-shadow);
+}
+
+@keyframes guide-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes guide-down {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -16px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .guide-btn--ghost:hover {
+    background: var(--fill-tertiary);
+  }
+
+  .guide-btn--secondary:hover {
+    background: var(--fill-secondary);
+  }
+
+  .guide-btn--primary:hover {
+    background: var(--blue-pressed);
+  }
+
+  .viewer__clean-btn:not(.viewer__clean-btn--active):hover {
+    background: rgba(255, 255, 255, 0.16);
   }
 }
 
