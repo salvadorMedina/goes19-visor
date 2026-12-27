@@ -17,7 +17,6 @@ export function HelpSheet({ open, onRepeatGuide, onClose }: HelpSheetProps) {
           <img
             src={HELP_IMAGE}
             alt="Ejemplo de imagen GOES-19 Canal 13 anotada: cimas muy frías que pueden indicar lluvia, escala de temperatura en grados Celsius y zonas grises de superficie o nubes bajas."
-            loading="lazy"
           />
           <figcaption>Ejemplo: GOES-19 · Canal 13 (10.33 µm) · SENAMHI</figcaption>
         </figure>
