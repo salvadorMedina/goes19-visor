@@ -144,10 +144,10 @@ describe('exportGif', () => {
     expect(result.filename).toBe('GOES19_Per_20261225_1430_3h_zoom.gif');
   });
 
-  it('en 24 h exporta un frame cada 20 min a 2 fps para reducir el peso', async () => {
+  it('en 24 h exporta todos los frames de la vista (cada 20 min) a 2 fps', async () => {
     const worker = new FakeWorker();
     const refs24 = [0, 1, 2, 3, 4].map((i) => ({
-      slotUtcMs: Date.UTC(2026, 11, 24, 13, 50) + i * 600_000,
+      slotUtcMs: Date.UTC(2026, 11, 24, 13, 50) + i * 20 * 60_000,
       url: `u${i}`,
     }));
     const result = await exportGif({
@@ -160,14 +160,16 @@ describe('exportGif', () => {
       frames: Array<{ blob: Blob; stamp: string }>;
       delayMs: number;
     };
-    expect(posted.frames).toHaveLength(3);
+    expect(posted.frames).toHaveLength(5);
     expect(posted.frames.map((frame) => frame.stamp)).toEqual([
       '24/12/2026 · 08:50 PERÚ',
       '24/12/2026 · 09:10 PERÚ',
       '24/12/2026 · 09:30 PERÚ',
+      '24/12/2026 · 09:50 PERÚ',
+      '24/12/2026 · 10:10 PERÚ',
     ]);
     expect(posted.delayMs).toBe(500);
-    expect(result.filename).toBe('GOES19_Per_20261224_1430_24h.gif');
+    expect(result.filename).toBe('GOES19_Per_20261224_1510_24h.gif');
   });
 
   it('rechaza si el worker informa error', async () => {

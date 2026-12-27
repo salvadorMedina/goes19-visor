@@ -25,7 +25,7 @@ import { usePlayer } from './state/usePlayer';
 import { createMemoryFrameCache, openFrameCache, type FrameCache } from './data/frameCache';
 import { NetworkError, loadFrames, type FrameRef } from './data/frameRepository';
 import { createFrameImageStore, type FrameImageStore } from './data/frameImageStore';
-import { computeExportCrop, exportGif, selectExportFrames } from './export/exportGif';
+import { computeExportCrop, exportGif } from './export/exportGif';
 import { saveAndShareGif, type SaveGifResult } from './platform/saveGif';
 import { useInstallApp } from './platform/useInstallApp';
 
@@ -418,7 +418,7 @@ export default function App() {
       : { x: 0, y: 0, w: SOURCE_WIDTH, h: SOURCE_HEIGHT };
     const controller = new AbortController();
     exportControllerRef.current = controller;
-    const exportCount = selectExportFrames(frames, settings.mode).length;
+    const exportCount = frames.length;
     setExportProgress({ phase: 'encoding', done: 0, total: exportCount });
     try {
       const result = await exportGif({

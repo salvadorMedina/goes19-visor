@@ -5,21 +5,29 @@ export const BASE_URL = 'https://servicios.senamhi.gob.pe/api/remote-sensing/sat
 
 export type Mode = '3h' | '24h';
 
+/** Paso entre frames: 10 min en 3 h; 20 min en 24 h (72 frames). */
+export const SLOT_STEPS_MS: Record<Mode, number> = {
+  '3h': SLOT_MS,
+  '24h': 2 * SLOT_MS,
+};
+
 export const SLOT_COUNTS: Record<Mode, number> = {
   '3h': 18,
-  '24h': 144,
+  '24h': 72,
 };
 
 /**
  * Slots UTC ascendentes de la ventana semiabierta (fin - ventana, fin],
  * donde `fin` es `endUtcMs` redondeado hacia abajo a 10 minutos.
+ * En 3 h el paso es de 10 min; en 24 h es de 20 min, anclado al fin.
  */
 export function slotsForWindow(endUtcMs: number, mode: Mode): number[] {
   const end = floorTo10Utc(endUtcMs);
+  const step = SLOT_STEPS_MS[mode];
   const count = SLOT_COUNTS[mode];
   const slots: number[] = [];
   for (let i = count - 1; i >= 0; i--) {
-    slots.push(end - i * SLOT_MS);
+    slots.push(end - i * step);
   }
   return slots;
 }

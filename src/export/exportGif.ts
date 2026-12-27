@@ -1,4 +1,3 @@
-import type { FrameRef } from '../data/frameRepository';
 import { formatPeruGifStamp } from '../domain/time';
 import type { ProductId } from '../domain/products';
 import type { Mode } from '../domain/windows';
@@ -14,14 +13,8 @@ import type { EncodeRequest, ExportGifOptions, ExportGifResult, WorkerResponse }
 
 export const GIF_WIDTH = 640;
 export const GIF_HEIGHT = 525;
-/** En 24 h se exporta un frame cada 20 min a 2 fps para reducir el peso del GIF. */
+/** En 24 h se exportan los frames de la vista (cada 20 min) a 2 fps para reducir el peso. */
 export const GIF_24H_DELAY_MS = 500;
-
-/** En 24 h toma un frame sí y uno no (siempre conserva el último). En 3 h usa todos. */
-export function selectExportFrames(refs: FrameRef[], mode: Mode): FrameRef[] {
-  if (mode !== '24h') return refs;
-  return refs.filter((_, index) => (refs.length - 1 - index) % 2 === 0);
-}
 
 export function gifFilename(productId: ProductId, endUtcMs: number, mode: Mode, zoomed: boolean): string {
   const d = new Date(endUtcMs);
@@ -74,9 +67,8 @@ export async function exportGif(options: ExportGifOptions): Promise<ExportGifRes
   if (refs.length === 0) throw new Error('No hay frames para exportar');
   if (signal?.aborted) throw abortError();
 
-  const selected = selectExportFrames(refs, mode);
   const frames: Array<{ blob: Blob; stamp: string }> = [];
-  for (const ref of selected) {
+  for (const ref of refs) {
     if (signal?.aborted) throw abortError();
     const blob = await getBlob(ref.url);
     if (!blob) throw new Error('No se encontró un frame en la caché');

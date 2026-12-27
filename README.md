@@ -5,7 +5,7 @@ App personal para ver secuencias de imágenes satelitales GOES-19 de SENAMHI, po
 ## Funciones
 
 - 6 productos: Perú, Perú Norte, Perú Centro, Perú Sur, Sudamérica y Planeta.
-- Dos ventanas móviles: `3 horas` (18 slots, **modo por defecto**) y `24 horas` (144 slots), frames cada 10 minutos. Los usuarios que venían de la versión anterior se migran una vez a `3 horas` conservando producto, tema y velocidad.
+- Dos ventanas móviles: `3 horas` (18 slots cada 10 min, **modo por defecto**) y `24 horas` (72 slots cada 20 min, anclados al fin de la ventana). Los usuarios que venían de la versión anterior se migran una vez a `3 horas` conservando producto, tema y velocidad.
 - Los frames se verifican contra el servidor (`200` + `image/jpeg`); los que faltan se omiten sin rellenar. Un error de red se informa y permite reintentar.
 - Horas del nombre del archivo en UTC; la interfaz y el GIF muestran hora Perú (etiquetada `PERÚ`, UTC-5).
 - **Calidad nativa bajo demanda:** cada frame se decodifica del JPEG original a `1581×1296` sin reducir, solo cuando se necesita (actual + siguientes en reproducción y al mover la línea de tiempo), con caché LRU de 8 frames en pantallas táctiles y 12 en PC (~65–100 MB). Carga inicial más rápida y zoom nítido.
@@ -17,7 +17,7 @@ App personal para ver secuencias de imágenes satelitales GOES-19 de SENAMHI, po
 - **Guía paso a paso** automática en la primera visita (6 pasos con foco sobre los controles reales); se puede saltar y no vuelve a aparecer salvo que se repita desde Ayuda.
 - Reiniciar: recalcula la ventana con la hora UTC actual, reconsulta los slots faltantes y salta al último frame.
 - Buscar fecha: fecha + hora de fin (hora Perú, pasos de 10 min); muestra las 24 h o 3 h anteriores. Hasta 30 días atrás.
-- Exportar GIF: 640×525, 3 fps, fecha/hora Perú impresa. En `24 h` exporta un frame cada 20 min a 2 fps (mitad de peso). Optimización por transparencia: los píxeles sin cambios respecto al frame anterior no se recodifican (misma imagen, menos peso). Con zoom permite exportar el cuadro completo o la vista actual; si el recorte mide menos de 640 px se exporta a su resolución real sin agrandar. En web usa Web Share si el navegador lo permite y, si no, descarga; en Android (APK) guarda en Galería/Documentos y comparte.
+- Exportar GIF: 640×525, fecha/hora Perú impresa. En `3 h` exporta todos los frames (cada 10 min) a 3 fps; en `24 h` exporta todos los frames de la vista (cada 20 min) a 2 fps (≈72 frames, mitad de peso). Optimización por transparencia: los píxeles sin cambios respecto al frame anterior no se recodifican (misma imagen, menos peso). Con zoom permite exportar el cuadro completo o la vista actual; si el recorte mide menos de 640 px se exporta a su resolución real sin agrandar. En web usa Web Share si el navegador lo permite y, si no, descarga; en Android (APK) guarda en Galería/Documentos y comparte.
 - Tema Automático / Claro / Oscuro con estética iOS. Recuerda producto, modo, tema y velocidad (y el flag de la guía).
 - **Caché de imágenes solo por sesión:** los frames se guardan en IndexedDB mientras la página está abierta, pero `fetch` usa `cache: 'no-store'` y la caché se borra al cerrar (`pagehide`) y siempre al abrir. Las preferencias (producto, modo, tema, velocidad, guía) nunca se borran.
 - Footer: `Datos: SENAMHI · Creado por @SalvadorMedina`.
