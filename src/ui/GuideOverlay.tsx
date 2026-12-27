@@ -22,7 +22,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   },
   {
     target: '.stage__side .panel',
-    title: 'Elege el período y muevete en el tiempo',
+    title: 'Elige el período y muevete en el tiempo',
     text: 'Alterna entre 3 horas y 24 horas; los frames son cada 10 minutos. Arrastra la línea de tiempo o usa play/pausa, ±1 frame y velocidad.',
   },
   {
