@@ -11,37 +11,37 @@ export interface GuideStep {
 export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     target: '.viewer',
-    title: 'Mirá el satélite GOES-19',
+    title: 'Mira el satélite GOES-19',
     text: 'Estas son las imágenes más recientes del satélite, actualizadas cada 10 minutos. El visor muestra el Canal 13 infrarrojo: las nubes más frías y altas se ven con colores y pueden indicar lluvias. La hora es de Perú.',
   },
   {
     target: '.product-picker',
     fallback: '.stage__visual',
-    title: 'Elegí la región',
+    title: 'Elege la región',
     text: 'Cambiá entre Perú, Perú Norte, Centro, Sur, Sudamérica o Planeta (disco completo).',
   },
   {
     target: '.stage__side .panel',
-    title: 'Elegí el período y movete en el tiempo',
-    text: 'Alterná entre 3 horas y 24 horas; los frames son cada 10 minutos. Arrastrá la línea de tiempo o usá play/pausa, ±1 frame y velocidad.',
+    title: 'Elege el período y muevete en el tiempo',
+    text: 'Alterna entre 3 horas y 24 horas; los frames son cada 10 minutos. Arrastra la línea de tiempo o usa play/pausa, ±1 frame y velocidad.',
   },
   {
     target: '.viewer__tools',
     fallback: '.viewer',
     title: 'Zoom y pantalla despejada',
-    text: 'Hacé zoom con pinza, doble toque, rueda o los botones + y −. El botón del ojo oculta hora, contador y zoom para ver solo la imagen.',
+    text: 'Haz zoom con pinza, doble toque, rueda o los botones + y −. El botón del ojo oculta hora, contador y zoom para ver solo la imagen.',
   },
   {
     target: '.actions',
     fallback: '.stage__side',
-    title: 'Exportá o viajá en el tiempo',
-    text: 'Exportá la secuencia como GIF (cuadro completo o la vista con zoom) o buscá otra fecha y hora.',
+    title: 'Exporta o viaja en el tiempo',
+    text: 'Exporta la secuencia como GIF (cuadro completo o la vista con zoom) o busca otra fecha y hora.',
   },
   {
     target: '.topbar__actions',
     fallback: '.topbar',
     title: 'Tema, reiniciar y ayuda',
-    text: 'Cambiá entre tema claro, oscuro o automático; Reiniciar vuelve a la hora más actual; y el botón ? abre la ayuda y esta guía.',
+    text: 'Cambia entre tema claro, oscuro o automático; Reiniciar vuelve a la hora más actual; y el botón ? abre la ayuda y esta guía.',
   },
 ];
 
