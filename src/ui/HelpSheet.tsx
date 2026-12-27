@@ -32,10 +32,10 @@ export function HelpSheet({ open, onRepeatGuide, onClose }: HelpSheetProps) {
         </p>
         <p>
           La animación muestra cómo se mueven y desarrollan las nubes; la hora es de Perú (UTC-5).
-          No es un radar de lluvia: para avisos oficiales, consultá SENAMHI.
+          No es un radar de lluvia: para avisos oficiales, consulta SENAMHI.
         </p>
       </div>
-      <div className="sheet__buttons">
+      <div className="sheet__buttons sheet__buttons--split">
         <button type="button" className="btn btn--primary" onClick={onClose}>
           Entendido
         </button>

@@ -8,6 +8,11 @@ import { openFrameCache } from './data/frameCache';
 import { NetworkError, loadFrames, type FrameRef } from './data/frameRepository';
 import { exportGif } from './export/exportGif';
 import { saveAndShareGif, type SaveGifResult } from './platform/saveGif';
+import {
+  useInstallApp,
+  type InstallAppState,
+  type InstallPromptOutcome,
+} from './platform/useInstallApp';
 import type { ExportGifResult } from './export/protocol';
 
 vi.mock('./data/frameCache', async (importOriginal) => {
@@ -65,12 +70,29 @@ vi.mock('./platform/saveGif', () => ({
   saveAndShareGif: vi.fn(async () => ({ status: 'saved', target: 'browser' })),
 }));
 
+vi.mock('./platform/useInstallApp', () => ({
+  useInstallApp: vi.fn(),
+}));
+
 const T = Date.UTC(2026, 11, 25, 14, 43); // 09:43 hora Perú
 
 const loadFramesMock = vi.mocked(loadFrames);
 const openCacheMock = vi.mocked(openFrameCache);
 const exportGifMock = vi.mocked(exportGif);
 const saveGifMock = vi.mocked(saveAndShareGif);
+const installMock = vi.mocked(useInstallApp);
+
+function installState(overrides: Partial<InstallAppState> = {}): InstallAppState {
+  return {
+    visible: false,
+    platform: 'other',
+    browser: 'other',
+    canPrompt: false,
+    installed: false,
+    promptInstall: vi.fn(async (): Promise<InstallPromptOutcome> => 'unavailable'),
+    ...overrides,
+  };
+}
 
 function refsFor(productId: ProductId, endUtcMs: number, mode: Mode): FrameRef[] {
   const product = getProduct(productId);
@@ -89,6 +111,7 @@ beforeEach(() => {
   localStorage.setItem('goes19-guide-v1', '1'); // por defecto la guía ya fue vista
   delete document.documentElement.dataset.theme;
   vi.spyOn(Date, 'now').mockReturnValue(T);
+  installMock.mockReturnValue(installState());
   loadFramesMock.mockImplementation(async ({ product, endUtcMs, mode }) =>
     refsFor(product.id, endUtcMs, mode),
   );
@@ -456,12 +479,12 @@ describe('App', () => {
 
     const guide = await screen.findByRole('dialog', { name: 'Guía rápida' });
     expect(within(guide).getByText('Paso 1 de 6')).toBeInTheDocument();
-    expect(within(guide).getByText('Mirá el satélite GOES-19')).toBeInTheDocument();
+    expect(within(guide).getByText('Mira el satélite GOES-19')).toBeInTheDocument();
     expect(localStorage.getItem('goes19-guide-v1')).toBe('1');
 
     fireEvent.click(within(guide).getByRole('button', { name: /Siguiente/ }));
     expect(within(guide).getByText('Paso 2 de 6')).toBeInTheDocument();
-    expect(within(guide).getByText('Elegí la región')).toBeInTheDocument();
+    expect(within(guide).getByText('Elige la región')).toBeInTheDocument();
 
     fireEvent.click(within(guide).getByRole('button', { name: /Anterior/ }));
     expect(within(guide).getByText('Paso 1 de 6')).toBeInTheDocument();
@@ -500,7 +523,11 @@ describe('App', () => {
       within(help).getByRole('img', { name: /Ejemplo de imagen GOES-19 Canal 13 anotada/ }),
     ).toBeInTheDocument();
     expect(within(help).getByText('Canal 13 infrarrojo')).toBeInTheDocument();
-    expect(within(help).getByText(/consultá SENAMHI/)).toBeInTheDocument();
+    expect(within(help).getByText(/consulta SENAMHI/)).toBeInTheDocument();
+    const buttonsRow = help.querySelector('.sheet__buttons--split');
+    expect(buttonsRow).not.toBeNull();
+    expect(within(buttonsRow as HTMLElement).getByRole('button', { name: 'Entendido' })).toBeInTheDocument();
+    expect(within(buttonsRow as HTMLElement).getByRole('button', { name: 'Repetir guía' })).toBeInTheDocument();
 
     fireEvent.click(within(help).getByRole('button', { name: 'Repetir guía' }));
     expect(screen.queryByRole('dialog', { name: '¿Qué estás viendo?' })).not.toBeInTheDocument();
@@ -523,5 +550,154 @@ describe('App', () => {
       window.dispatchEvent(new Event('pagehide'));
     });
     expect(cache.clear).toHaveBeenCalledTimes(2);
+  });
+
+  it('fuera de un teléfono (o ya instalada) no muestra el botón de instalar', async () => {
+    render(<App />);
+    await waitReady();
+    expect(
+      screen.queryByRole('button', { name: 'Instalar la app en tu teléfono' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('en teléfono Android muestra instalar y la hoja con pasos por navegador', async () => {
+    installMock.mockReturnValue(installState({ visible: true, platform: 'android', browser: 'chrome' }));
+    render(<App />);
+    await waitReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar la app en tu teléfono' }));
+    const sheet = screen.getByRole('dialog', { name: 'Instalar en tu teléfono' });
+    expect(within(sheet).getByText('Instalar en tu teléfono')).toBeInTheDocument();
+    expect(within(sheet).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Chrome',
+      'Samsung Internet',
+      'Firefox',
+      'Edge',
+      'Otro',
+    ]);
+    expect(within(sheet).getByRole('tab', { name: 'Chrome' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(
+      within(sheet).getByText('Toca el menú ⋮ (tres puntos) arriba a la derecha.'),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByRole('img', { name: 'Ilustración: Menú ⋮ arriba a la derecha' }),
+    ).toBeInTheDocument();
+    expect(within(sheet).queryByRole('button', { name: 'Instalar ahora' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByRole('tab', { name: 'Samsung Internet' }));
+    expect(
+      within(sheet).getByText('Toca el menú ≡ (tres líneas) abajo a la derecha.'),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByRole('img', { name: 'Ilustración: Menú ≡ abajo a la derecha' }),
+    ).toBeInTheDocument();
+    expect(within(sheet).getByRole('tab', { name: 'Samsung Internet' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    fireEvent.click(within(sheet).getByRole('tab', { name: 'Firefox' }));
+    expect(
+      within(sheet).getByText('Toca el menú ⋮ (tres puntos) abajo a la derecha.'),
+    ).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('tab', { name: 'Edge' }));
+    expect(
+      within(sheet).getByText('Toca "Instalar app" o "Agregar a teléfono".'),
+    ).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('tab', { name: 'Otro' }));
+    expect(
+      within(sheet).getByText('Abre el menú de tu navegador (⋮ o ≡).'),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByRole('img', { name: 'Ilustración: Menú del navegador' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Entendido' }));
+    expect(
+      screen.queryByRole('dialog', { name: 'Instalar en tu teléfono' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('en iPhone muestra Safari y Chrome con sus pasos', async () => {
+    installMock.mockReturnValue(installState({ visible: true, platform: 'ios', browser: 'safari' }));
+    render(<App />);
+    await waitReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar la app en tu teléfono' }));
+    const sheet = screen.getByRole('dialog', { name: 'Instalar en tu teléfono' });
+    expect(within(sheet).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Safari',
+      'Chrome',
+      'Otro',
+    ]);
+    expect(within(sheet).getByRole('tab', { name: 'Safari' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(
+      within(sheet).getByText(
+        'Toca el botón Compartir (el cuadrado con la flecha hacia arriba) en la barra inferior.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByText('En iPhone, Safari es la forma recomendada de instalar la app.'),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByRole('img', {
+        name: 'Ilustración: Botón Compartir en la barra inferior',
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByRole('tab', { name: 'Chrome' }));
+    expect(within(sheet).getByText('Toca el botón Compartir.')).toBeInTheDocument();
+    expect(
+      within(sheet).getByText(/Si no ves la opción, abre la página en Safari/),
+    ).toBeInTheDocument();
+  });
+
+  it('con beforeinstallprompt muestra Instalar ahora y refleja aceptar', async () => {
+    const promptInstall = vi.fn(async () => 'accepted' as const);
+    installMock.mockReturnValue(
+      installState({
+        visible: true,
+        platform: 'android',
+        browser: 'chrome',
+        canPrompt: true,
+        promptInstall,
+      }),
+    );
+    render(<App />);
+    await waitReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar la app en tu teléfono' }));
+    const sheet = screen.getByRole('dialog', { name: 'Instalar en tu teléfono' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Instalar ahora' }));
+    await waitFor(() => expect(promptInstall).toHaveBeenCalledTimes(1));
+    expect(
+      await within(sheet).findByText('Listo. Busca el ícono de GOES-19 en tu pantalla de inicio.'),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByText('Toca el menú ⋮ (tres puntos) arriba a la derecha.'),
+    ).toBeInTheDocument();
+  });
+
+  it('si se cancela el diálogo nativo muestra el aviso y deja los pasos', async () => {
+    const promptInstall = vi.fn(async () => 'dismissed' as const);
+    installMock.mockReturnValue(
+      installState({
+        visible: true,
+        platform: 'android',
+        browser: 'chrome',
+        canPrompt: true,
+        promptInstall,
+      }),
+    );
+    render(<App />);
+    await waitReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar la app en tu teléfono' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar ahora' }));
+    expect(
+      await screen.findByText('Instalación cancelada. Puedes usar los pasos de abajo.'),
+    ).toBeInTheDocument();
   });
 });

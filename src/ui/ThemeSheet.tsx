@@ -21,7 +21,7 @@ export function ThemeSheet({ open, value, onChange, onClose }: ThemeSheetProps) 
     <ActionSheet
       open={open}
       title="Tema"
-      message="Elegí cómo se ve la app."
+      message="Elige cómo se ve la app."
       onClose={onClose}
       options={OPTIONS.map((option) => ({
         key: option.value,

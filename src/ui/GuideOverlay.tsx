@@ -17,12 +17,12 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     target: '.product-picker',
     fallback: '.stage__visual',
-    title: 'Elege la región',
-    text: 'Cambiá entre Perú, Perú Norte, Centro, Sur, Sudamérica o Planeta (disco completo).',
+    title: 'Elige la región',
+    text: 'Cambia entre Perú, Perú Norte, Centro, Sur, Sudamérica o Planeta (disco completo).',
   },
   {
     target: '.stage__side .panel',
-    title: 'Elige el período y muevete en el tiempo',
+    title: 'Elige el período y muévete en el tiempo',
     text: 'Alterna entre 3 horas y 24 horas; los frames son cada 10 minutos. Arrastra la línea de tiempo o usa play/pausa, ±1 frame y velocidad.',
   },
   {
@@ -41,7 +41,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     target: '.topbar__actions',
     fallback: '.topbar',
     title: 'Tema, reiniciar y ayuda',
-    text: 'Cambia entre tema claro, oscuro o automático; Reiniciar vuelve a la hora más actual; y el botón ? abre la ayuda y esta guía.',
+    text: 'Cambia entre tema claro, oscuro o automático; Reiniciar vuelve a la hora más actual; el botón ? abre la ayuda y esta guía; y en el teléfono verás el botón para instalar la app.',
   },
 ];
 

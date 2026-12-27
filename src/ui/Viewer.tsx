@@ -218,7 +218,7 @@ export function Viewer({
       {status.kind === 'error' ? (
         <div className="viewer__overlay" role="alert">
           <div className="viewer__overlay-title">{status.message}</div>
-          <div className="viewer__overlay-sub">Revisá tu conexión e intentá de nuevo.</div>
+          <div className="viewer__overlay-sub">Revisa tu conexión e intenta de nuevo.</div>
           <button type="button" className="viewer__overlay-btn" onClick={onRetry}>
             Reintentar
           </button>

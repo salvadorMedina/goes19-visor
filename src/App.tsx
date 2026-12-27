@@ -9,6 +9,7 @@ import { Controls } from './ui/Controls';
 import { SearchSheet } from './ui/SearchSheet';
 import { ThemeSheet } from './ui/ThemeSheet';
 import { HelpSheet } from './ui/HelpSheet';
+import { InstallSheet } from './ui/InstallSheet';
 import { GuideOverlay } from './ui/GuideOverlay';
 import { ActionSheet } from './ui/ActionSheet';
 import { Toast, type ToastMessage } from './ui/Toast';
@@ -26,6 +27,7 @@ import { NetworkError, loadFrames, type FrameRef } from './data/frameRepository'
 import { createFrameImageStore, type FrameImageStore } from './data/frameImageStore';
 import { computeExportCrop, exportGif, selectExportFrames } from './export/exportGif';
 import { saveAndShareGif, type SaveGifResult } from './platform/saveGif';
+import { useInstallApp } from './platform/useInstallApp';
 
 const PREFETCH_AHEAD = 3;
 const PREFETCH_BEHIND = 1;
@@ -66,6 +68,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [exportSheetOpen, setExportSheetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [cleanView, setCleanView] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -92,6 +95,7 @@ export default function App() {
   const product = getProduct(settings.productId);
   const endUtcMs = pastEndUtcMs ?? floorTo10Utc(nowMs);
   const isPast = pastEndUtcMs !== null;
+  const install = useInstallApp();
 
   useEffect(() => {
     saveSettings(settings);
@@ -327,7 +331,9 @@ export default function App() {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (searchOpen || themeSheetOpen || exportSheetOpen || helpOpen || guideOpen) return;
+      if (searchOpen || themeSheetOpen || exportSheetOpen || helpOpen || installOpen || guideOpen) {
+        return;
+      }
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target?.closest('input, select, textarea, [contenteditable="true"], [role="dialog"]')) {
         return;
@@ -360,6 +366,7 @@ export default function App() {
     themeSheetOpen,
     exportSheetOpen,
     helpOpen,
+    installOpen,
     guideOpen,
     togglePlayback,
     stepBy,
@@ -455,6 +462,8 @@ export default function App() {
       <TopBar
         theme={settings.theme}
         busy={status.kind === 'loading'}
+        showInstall={install.visible}
+        onInstallClick={() => setInstallOpen(true)}
         onHelpClick={() => setHelpOpen(true)}
         onThemeClick={() => setThemeSheetOpen(true)}
         onReset={goToNow}
@@ -570,6 +579,15 @@ export default function App() {
         onRepeatGuide={handleRepeatGuide}
       />
 
+      <InstallSheet
+        open={installOpen}
+        platform={install.platform}
+        initialBrowser={install.browser}
+        canPrompt={install.canPrompt}
+        onPromptInstall={install.promptInstall}
+        onClose={() => setInstallOpen(false)}
+      />
+
       <SearchSheet
         open={searchOpen}
         initialEndUtcMs={pastEndUtcMs}
@@ -580,7 +598,7 @@ export default function App() {
       <ActionSheet
         open={exportSheetOpen}
         title={`Exportar GIF (${zoomLabel})`}
-        message="Hay zoom aplicado. ¿Qué parte querés exportar?"
+        message="Hay zoom aplicado. ¿Qué parte quieres exportar?"
         onClose={() => setExportSheetOpen(false)}
         options={[
           {

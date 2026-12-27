@@ -48,7 +48,7 @@ export function SearchSheet({ open, initialEndUtcMs, onApply, onClose }: SearchS
     try {
       endUtcMs = peruDateTimeToUtc(date, time);
     } catch {
-      setError('Ingresá una fecha y hora válidas.');
+      setError('Ingresa una fecha y hora válidas.');
       return;
     }
     const validation = validatePastEnd(endUtcMs, Date.now());

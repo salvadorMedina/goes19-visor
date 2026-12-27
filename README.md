@@ -12,7 +12,8 @@ App personal para ver secuencias de imágenes satelitales GOES-19 de SENAMHI, po
 - Reproducción: play/pausa, línea de tiempo, ±1 frame, velocidad `1x 2x 4x` (base 3 fps), loop.
 - Zoom y paneo `1x–5x` en el visor (pinza de 2 dedos, arrastre, doble toque, rueda del mouse), también mientras se reproduce.
 - Botón **despejar pantalla** (ojo tachado/ojo) a la derecha del zoom: oculta hora, contador y zoom sobre la imagen; el resto de controles sigue visible. Se desactiva al cambiar producto, modo, fecha, Reiniciar o recargar.
-- **Ayuda (`?`)** a la izquierda del tema: explica qué se ve (GOES-19, Canal 13 infrarrojo, temperatura de brillo y lluvias) con una imagen real anotada, e incluye **Repetir guía**.
+- **Ayuda (`?`)** a la izquierda del tema: explica qué se ve (GOES-19, Canal 13 infrarrojo, temperatura de brillo y lluvias) con una imagen real anotada; botones **Entendido** (~70%) y **Repetir guía** (~30%) en una fila.
+- **Instalar en teléfono:** botón `Download` a la izquierda de `?`, visible solo en teléfonos táctiles (lado menor ≤ 600 px) y si la app no está instalada (standalone). Abre una hoja con pasos por navegador (Android: Chrome, Samsung Internet, Firefox, Edge, Otro; iPhone: Safari, Chrome, Otro), una mini maqueta SVG por navegador y, si el navegador dispara `beforeinstallprompt`, botón nativo **Instalar ahora**. No usa APK.
 - **Guía paso a paso** automática en la primera visita (6 pasos con foco sobre los controles reales); se puede saltar y no vuelve a aparecer salvo que se repita desde Ayuda.
 - Reiniciar: recalcula la ventana con la hora UTC actual, reconsulta los slots faltantes y salta al último frame.
 - Buscar fecha: fecha + hora de fin (hora Perú, pasos de 10 min); muestra las 24 h o 3 h anteriores. Hasta 30 días atrás.
@@ -46,7 +47,7 @@ Resultado:
 
 Para instalar en el teléfono: copiá el APK, habilitá "Instalar apps desconocidas" y abrí el archivo. Por USB con depuración activada: `adb install -r artifacts\GOES-19-debug.apk`.
 
-Si cambiás recursos nativos (iconos, splash): `npx.cmd capacitor-assets generate --android` y `npx.cmd cap sync android`.
+Si cambias recursos nativos (iconos, splash): `npx.cmd capacitor-assets generate --android` y `npx.cmd cap sync android`.
 
 ## Web responsive
 
