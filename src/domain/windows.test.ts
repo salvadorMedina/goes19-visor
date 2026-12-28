@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PRODUCTS, getProduct } from './products';
-import { buildFrameUrl, slotsForWindow } from './windows';
+import { BASE_URL, buildFrameUrl, slotsForWindow } from './windows';
 
 describe('windows', () => {
   const end = Date.UTC(2026, 11, 25, 14, 43); // 09:43 Perú
@@ -37,41 +37,18 @@ describe('windows', () => {
     }
   });
 
-  it('construye las URLs exactas de los 6 productos', () => {
-    expect(buildFrameUrl(getProduct('Per'), Date.UTC(2026, 11, 25, 13, 30))).toBe(
-      'https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D/Per/PerC13CP202612251330.jpg',
+  it('construye la URL del sistema propio solo para Perú', () => {
+    expect(BASE_URL).toBe('https://goes19-peru.salvadormedina.workers.dev');
+    expect(buildFrameUrl(getProduct('Per'), Date.UTC(2026, 11, 28, 14, 10))).toBe(
+      'https://goes19-peru.salvadormedina.workers.dev/PerC13CP202612281410.jpg',
     );
-    expect(buildFrameUrl(getProduct('NPe'), Date.UTC(2026, 11, 25, 13, 40))).toBe(
-      'https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D/NPe/NPeC13CP202612251340.jpg',
-    );
-    expect(buildFrameUrl(getProduct('CPe'), Date.UTC(2026, 11, 25, 14, 0))).toBe(
-      'https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D/CPe/CPeC13CP202612251400.jpg',
-    );
-    expect(buildFrameUrl(getProduct('SPe'), Date.UTC(2026, 11, 25, 14, 0))).toBe(
-      'https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D/SPe/SPeC13CP202612251400.jpg',
-    );
-    expect(buildFrameUrl(getProduct('Sud'), Date.UTC(2026, 11, 25, 13, 40))).toBe(
-      'https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D/Sud/SudC13CP202612251340.jpg',
-    );
-    expect(buildFrameUrl(getProduct('Fdk'), Date.UTC(2026, 11, 25, 14, 0))).toBe(
-      'https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D/Fdk/FdkC13CP202612251400.jpg',
-    );
-  });
-
-  it('rellena con ceros mes, día, hora y minuto', () => {
     expect(buildFrameUrl(getProduct('Per'), Date.UTC(2026, 0, 5, 4, 0))).toBe(
-      'https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D/Per/PerC13CP202601050400.jpg',
+      'https://goes19-peru.salvadormedina.workers.dev/PerC13CP202601050400.jpg',
     );
   });
 
-  it('lista los 6 productos en orden', () => {
-    expect(PRODUCTS.map((p) => p.name)).toEqual([
-      'Perú',
-      'Perú Norte',
-      'Perú Centro',
-      'Perú Sur',
-      'Sudamérica',
-      'Planeta',
-    ]);
+  it('solo existe el producto Perú', () => {
+    expect(PRODUCTS.map((p) => p.name)).toEqual(['Perú']);
+    expect(PRODUCTS.map((p) => p.id)).toEqual(['Per']);
   });
 });

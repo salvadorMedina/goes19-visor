@@ -1,4 +1,4 @@
-// Genera la imagen anotada de ayuda a partir de un frame real de SENAMHI (GOES-19 Perú, Canal 13).
+// Genera la imagen anotada de ayuda a partir de un frame GOES-19 Perú, Canal 13, del sistema propio.
 // Uso: node scripts/generate-help-image.mjs
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceUrl =
-  'https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D/Per/PerC13CP202612251320.jpg';
+  'https://goes19-peru.salvadormedina.workers.dev/PerC13CP202612281410.jpg';
 
 const response = await fetch(sourceUrl);
 if (!response.ok) throw new Error(`No se pudo descargar el frame: HTTP ${response.status}`);

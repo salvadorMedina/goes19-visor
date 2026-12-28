@@ -1,6 +1,6 @@
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-/** Dibuja barra superior translúcida con la fecha/hora Perú y la marca GOES-19 · SENAMHI. */
+/** Dibuja barra superior translúcida con la fecha/hora Perú y la marca GOES-19 · PERÚ. */
 export function drawStampOverlay(ctx: Ctx2D, stamp: string, width: number, height: number): void {
   const barHeight = Math.max(26, Math.round(height * 0.09));
   const fade = barHeight + Math.max(8, Math.round(height * 0.035));
@@ -30,7 +30,7 @@ export function drawStampOverlay(ctx: Ctx2D, stamp: string, width: number, heigh
     ctx.textAlign = 'right';
     ctx.font = `500 ${Math.max(11, Math.round(width * 0.021))}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
     ctx.fillStyle = 'rgba(255,255,255,0.78)';
-    ctx.fillText('GOES-19 · SENAMHI', width - padX, centerY + 1);
+    ctx.fillText('GOES-19 · PERÚ', width - padX, centerY + 1);
   }
 
   ctx.restore();

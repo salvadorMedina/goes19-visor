@@ -1,7 +1,8 @@
 import type { Product } from './products';
 import { SLOT_MS, floorTo10Utc } from './time';
 
-export const BASE_URL = 'https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D';
+/** Imágenes GOES-19 Canal 13 del Perú generadas por el sistema propio (Cloudflare Worker). */
+export const BASE_URL = 'https://goes19-peru.salvadormedina.workers.dev';
 
 export type Mode = '3h' | '24h';
 
@@ -34,11 +35,11 @@ export function slotsForWindow(endUtcMs: number, mode: Mode): number[] {
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** El nombre del archivo usa la fecha/hora UTC del slot. */
+/** El nombre del archivo usa la fecha/hora UTC del slot: /PerC13CP{YYYYMMDDHHmm}.jpg */
 export function buildFrameUrl(product: Product, slotUtcMs: number): string {
   const d = new Date(slotUtcMs);
   const stamp =
     `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}` +
     `${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}`;
-  return `${BASE_URL}/${product.folder}/${product.prefix}${stamp}.jpg`;
+  return `${BASE_URL}/${product.prefix}${stamp}.jpg`;
 }

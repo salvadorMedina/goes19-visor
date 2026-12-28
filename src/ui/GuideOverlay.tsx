@@ -15,12 +15,6 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     text: 'Estas son las imágenes más recientes del satélite, actualizadas cada 10 minutos. El visor muestra el Canal 13 infrarrojo: las nubes más frías y altas se ven con colores y pueden indicar lluvias. La hora es de Perú.',
   },
   {
-    target: '.product-picker',
-    fallback: '.stage__visual',
-    title: 'Elige la región',
-    text: 'Cambia entre Perú, Perú Norte, Centro, Sur, Sudamérica o Planeta (disco completo).',
-  },
-  {
     target: '.stage__side .panel',
     title: 'Elige el período y muévete en el tiempo',
     text: 'Alterna entre 3 horas (frames cada 10 minutos) y 24 horas (frames cada 20 minutos). Arrastra la línea de tiempo o usa play/pausa, ±1 frame y velocidad.',

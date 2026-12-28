@@ -7,7 +7,7 @@ describe('gifFilename', () => {
   const end = Date.UTC(2026, 11, 25, 14, 40);
   it('usa producto, fin UTC, modo y sufijo de zoom', () => {
     expect(gifFilename('Per', end, '24h', false)).toBe('GOES19_Per_20261225_1440_24h.gif');
-    expect(gifFilename('NPe', end, '3h', true)).toBe('GOES19_NPe_20261225_1440_3h_zoom.gif');
+    expect(gifFilename('Per', end, '3h', true)).toBe('GOES19_Per_20261225_1440_3h_zoom.gif');
   });
 });
 

@@ -19,9 +19,9 @@ describe('settings', () => {
 
   it('guarda y carga la configuración en v2, respetando el modo elegido', () => {
     localStorage.clear();
-    saveSettings({ productId: 'NPe', mode: '24h', theme: 'dark', speed: 4 });
+    saveSettings({ productId: 'Per', mode: '24h', theme: 'dark', speed: 4 });
     expect(localStorage.getItem(SETTINGS_STORAGE_KEY)).toContain('"mode":"24h"');
-    expect(loadSettings()).toEqual({ productId: 'NPe', mode: '24h', theme: 'dark', speed: 4 });
+    expect(loadSettings()).toEqual({ productId: 'Per', mode: '24h', theme: 'dark', speed: 4 });
   });
 
   it('ignora campos inválidos y conserva los válidos', () => {
@@ -33,20 +33,20 @@ describe('settings', () => {
     expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, mode: '3h', speed: 2 });
   });
 
-  it('migra v1 una sola vez: conserva producto, tema y velocidad, y reinicia el modo a 3 horas', () => {
+  it('migra v1 una sola vez: conserva tema y velocidad, reinicia el modo a 3 horas y cae a Perú', () => {
     localStorage.clear();
     localStorage.setItem(
       LEGACY_SETTINGS_STORAGE_KEY,
       JSON.stringify({ productId: 'SPe', mode: '24h', theme: 'light', speed: 2 }),
     );
-    expect(loadSettings()).toEqual({ productId: 'SPe', mode: '3h', theme: 'light', speed: 2 });
+    expect(loadSettings()).toEqual({ productId: 'Per', mode: '3h', theme: 'light', speed: 2 });
 
     // Una vez guardado en v2, si el usuario elige 24 h se respeta.
-    saveSettings({ productId: 'SPe', mode: '24h', theme: 'light', speed: 2 });
+    saveSettings({ productId: 'Per', mode: '24h', theme: 'light', speed: 2 });
     expect(loadSettings().mode).toBe('24h');
   });
 
-  it('prefiere v2 sobre v1 si existen ambas', () => {
+  it('prefiere v2 sobre v1 si existen ambas y descarta regiones viejas', () => {
     localStorage.clear();
     localStorage.setItem(
       LEGACY_SETTINGS_STORAGE_KEY,
@@ -56,7 +56,7 @@ describe('settings', () => {
       SETTINGS_STORAGE_KEY,
       JSON.stringify({ productId: 'Sud', mode: '24h', theme: 'dark', speed: 1 }),
     );
-    expect(loadSettings()).toEqual({ productId: 'Sud', mode: '24h', theme: 'dark', speed: 1 });
+    expect(loadSettings()).toEqual({ productId: 'Per', mode: '24h', theme: 'dark', speed: 1 });
   });
 
   it('resuelve el tema automático según el sistema', () => {

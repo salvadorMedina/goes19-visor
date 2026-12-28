@@ -122,7 +122,7 @@ afterEach(() => {
 });
 
 describe('App', () => {
-  it('carga por defecto Perú en modo 3 horas, muestra el último frame y el footer', async () => {
+  it('carga solo Perú en modo 3 horas, muestra el último frame, subtítulo y footer', async () => {
     render(<App />);
     await waitReady();
 
@@ -134,29 +134,23 @@ describe('App', () => {
 
     expect(screen.getByTestId('frame-time')).toHaveTextContent('09:40 PERÚ');
     expect(screen.getByTestId('frame-time')).toHaveTextContent('25/12/2026');
-    expect(screen.getByRole('button', { name: 'Perú' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Canal 13 · Infrarrojo')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '3 horas' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Perú Norte' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Planeta' })).not.toBeInTheDocument();
     expect(
-      screen.getByText('Datos: SENAMHI · Creado por @SalvadorMedina'),
+      screen.getByText('Datos: NOAA/GOES-19 · Creado por @SalvadorMedina'),
     ).toBeInTheDocument();
   });
 
-  it('cambia de producto y de modo, y recarga con la ventana pedida', async () => {
+  it('cambia de modo y recarga con la ventana pedida', async () => {
     render(<App />);
-    await waitReady();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Perú Norte' }));
-    await waitFor(() => {
-      const last = loadFramesMock.mock.calls.at(-1)![0];
-      expect(last.product.id).toBe('NPe');
-      expect(last.mode).toBe('3h');
-    });
     await waitReady();
 
     fireEvent.click(screen.getByRole('button', { name: '24 horas' }));
     await waitFor(() => {
       const last = loadFramesMock.mock.calls.at(-1)![0];
-      expect(last.product.id).toBe('NPe');
+      expect(last.product.id).toBe('Per');
       expect(last.mode).toBe('24h');
     });
     await waitReady();
@@ -295,21 +289,16 @@ describe('App', () => {
     );
   });
 
-  it('el modo despejado se quita al cambiar producto, modo, fecha o Reiniciar', async () => {
+  it('el modo despejado se quita al cambiar modo, fecha o Reiniciar', async () => {
     render(<App />);
     await waitReady();
     const clean = () => fireEvent.click(screen.getByRole('button', { name: 'Despejar pantalla' }));
 
     clean();
-    fireEvent.click(screen.getByRole('button', { name: 'Perú Norte' }));
-    await waitReady();
-    expect(screen.getByTestId('frame-counter')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Despejar pantalla' })).toBeInTheDocument();
-
-    clean();
     fireEvent.click(screen.getByRole('button', { name: '24 horas' }));
     await waitReady();
     expect(screen.getByTestId('frame-counter')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Despejar pantalla' })).toBeInTheDocument();
 
     clean();
     fireEvent.click(screen.getByRole('button', { name: /Buscar fecha/ }));
@@ -478,16 +467,16 @@ describe('App', () => {
     await waitReady();
 
     const guide = await screen.findByRole('dialog', { name: 'Guía rápida' });
-    expect(within(guide).getByText('Paso 1 de 6')).toBeInTheDocument();
+    expect(within(guide).getByText('Paso 1 de 5')).toBeInTheDocument();
     expect(within(guide).getByText('Mira el satélite GOES-19')).toBeInTheDocument();
     expect(localStorage.getItem('goes19-guide-v1')).toBe('1');
 
     fireEvent.click(within(guide).getByRole('button', { name: /Siguiente/ }));
-    expect(within(guide).getByText('Paso 2 de 6')).toBeInTheDocument();
-    expect(within(guide).getByText('Elige la región')).toBeInTheDocument();
+    expect(within(guide).getByText('Paso 2 de 5')).toBeInTheDocument();
+    expect(within(guide).getByText('Elige el período y muévete en el tiempo')).toBeInTheDocument();
 
     fireEvent.click(within(guide).getByRole('button', { name: /Anterior/ }));
-    expect(within(guide).getByText('Paso 1 de 6')).toBeInTheDocument();
+    expect(within(guide).getByText('Paso 1 de 5')).toBeInTheDocument();
 
     fireEvent.click(within(guide).getByRole('button', { name: 'Saltar' }));
     expect(screen.queryByRole('dialog', { name: 'Guía rápida' })).not.toBeInTheDocument();
@@ -503,10 +492,10 @@ describe('App', () => {
     render(<App />);
     await waitReady();
     const guide = await screen.findByRole('dialog', { name: 'Guía rápida' });
-    for (let i = 1; i < 6; i++) {
+    for (let i = 1; i < 5; i++) {
       fireEvent.click(within(guide).getByRole('button', { name: /Siguiente/ }));
     }
-    expect(within(guide).getByText('Paso 6 de 6')).toBeInTheDocument();
+    expect(within(guide).getByText('Paso 5 de 5')).toBeInTheDocument();
     expect(within(guide).queryByRole('button', { name: /Siguiente/ })).not.toBeInTheDocument();
     fireEvent.click(within(guide).getByRole('button', { name: 'Listo' }));
     expect(screen.queryByRole('dialog', { name: 'Guía rápida' })).not.toBeInTheDocument();
@@ -523,7 +512,8 @@ describe('App', () => {
       within(help).getByRole('img', { name: /Ejemplo de imagen GOES-19 Canal 13 anotada/ }),
     ).toBeInTheDocument();
     expect(within(help).getByText('Canal 13 infrarrojo')).toBeInTheDocument();
-    expect(within(help).getByText(/consulta SENAMHI/)).toBeInTheDocument();
+    expect(within(help).getByText(/consulta los avisos oficiales/)).toBeInTheDocument();
+    expect(within(help).queryByText(/SENAMHI/)).not.toBeInTheDocument();
     const buttonsRow = help.querySelector('.sheet__buttons--split');
     expect(buttonsRow).not.toBeNull();
     expect(within(buttonsRow as HTMLElement).getByRole('button', { name: 'Entendido' })).toBeInTheDocument();
@@ -532,7 +522,7 @@ describe('App', () => {
     fireEvent.click(within(help).getByRole('button', { name: 'Repetir guía' }));
     expect(screen.queryByRole('dialog', { name: '¿Qué estás viendo?' })).not.toBeInTheDocument();
     const guide = screen.getByRole('dialog', { name: 'Guía rápida' });
-    expect(within(guide).getByText('Paso 1 de 6')).toBeInTheDocument();
+    expect(within(guide).getByText('Paso 1 de 5')).toBeInTheDocument();
 
     fireEvent.click(within(guide).getByRole('button', { name: 'Saltar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ayuda: qué estás viendo' }));

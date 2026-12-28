@@ -23,7 +23,7 @@ export default defineConfig({
         id: base,
         name: 'GOES-19 Visor',
         short_name: 'GOES-19',
-        description: 'Secuencias de imágenes satelitales GOES-19 de SENAMHI',
+        description: 'Secuencias de imágenes satelitales GOES-19 del Perú (Canal 13)',
         lang: 'es',
         display: 'standalone',
         start_url: base,

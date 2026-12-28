@@ -18,12 +18,12 @@ export function HelpSheet({ open, onRepeatGuide, onClose }: HelpSheetProps) {
             src={HELP_IMAGE}
             alt="Ejemplo de imagen GOES-19 Canal 13 anotada: cimas muy frías que pueden indicar lluvia, escala de temperatura en grados Celsius y zonas grises de superficie o nubes bajas."
           />
-          <figcaption>Ejemplo: GOES-19 · Canal 13 (10.33 µm) · SENAMHI</figcaption>
+          <figcaption>Ejemplo: GOES-19 · Canal 13 (10.33 µm)</figcaption>
         </figure>
         <p>
-          Son imágenes del satélite <strong>GOES-19</strong> (NOAA/NASA) procesadas por SENAMHI.
-          Estás viendo el <strong>Canal 13 infrarrojo</strong> (10.33 µm), que mide la temperatura
-          de brillo de las nubes y de la superficie, de día y de noche.
+          Son imágenes del satélite <strong>GOES-19</strong> (NOAA/NASA). Estás viendo el{' '}
+          <strong>Canal 13 infrarrojo</strong> (10.33 µm), que mide la temperatura de brillo de las
+          nubes y de la superficie, de día y de noche.
         </p>
         <p>
           Cuanto más fría y alta es la cima de una nube (valores negativos de la escala), más
@@ -32,7 +32,7 @@ export function HelpSheet({ open, onRepeatGuide, onClose }: HelpSheetProps) {
         </p>
         <p>
           La animación muestra cómo se mueven y desarrollan las nubes; la hora es de Perú (UTC-5).
-          No es un radar de lluvia: para avisos oficiales, consulta SENAMHI.
+          No es un radar de lluvia: úsalo como referencia y consulta los avisos oficiales.
         </p>
       </div>
       <div className="sheet__buttons sheet__buttons--split">

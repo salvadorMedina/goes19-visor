@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarDays, Clock, FileDown, Image as ImageIcon, Maximize2 } from 'lucide-react';
-import { ProductPicker } from './ui/ProductPicker';
 import { TopBar } from './ui/TopBar';
 import { Viewer, formatScaleLabel, type ExportProgress, type ViewerStatus } from './ui/Viewer';
 import { ModeSwitch } from './ui/ModeSwitch';
@@ -15,7 +14,7 @@ import { ActionSheet } from './ui/ActionSheet';
 import { Toast, type ToastMessage } from './ui/Toast';
 import { useElementSize } from './ui/useElementSize';
 import { useViewportGestures } from './ui/useViewportGestures';
-import { getProduct, type ProductId } from './domain/products';
+import { getProduct } from './domain/products';
 import { SLOT_COUNTS } from './domain/windows';
 import { formatPeruDayMonth, formatPeruTime, floorTo10Utc } from './domain/time';
 import { SOURCE_HEIGHT, SOURCE_WIDTH } from './domain/viewport';
@@ -392,11 +391,6 @@ export default function App() {
     setPastEndUtcMs(endUtc);
   };
 
-  const handleProductChange = (productId: ProductId) => {
-    setCleanView(false);
-    setSettings((prev) => ({ ...prev, productId }));
-  };
-
   const handleModeChange = (mode: Settings['mode']) => {
     setCleanView(false);
     setSettings((prev) => ({ ...prev, mode }));
@@ -484,8 +478,6 @@ export default function App() {
       <main className="stage">
         <section className="stage__main">
           <div className="stage__visual">
-            <ProductPicker value={settings.productId} onChange={handleProductChange} />
-
             <Viewer
               surfaceRef={viewerRef}
               bitmap={displayedBitmap}
@@ -564,7 +556,7 @@ export default function App() {
         </aside>
       </main>
 
-      <footer className="footer">Datos: SENAMHI · Creado por @SalvadorMedina</footer>
+      <footer className="footer">Datos: NOAA/GOES-19 · Creado por @SalvadorMedina</footer>
 
       <ThemeSheet
         open={themeSheetOpen}

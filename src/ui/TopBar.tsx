@@ -27,7 +27,7 @@ export function TopBar({
     <header className="topbar">
       <div>
         <h1 className="topbar__title">GOES-19</h1>
-        <p className="topbar__subtitle">Satélite · SENAMHI</p>
+        <p className="topbar__subtitle">Canal 13 · Infrarrojo</p>
       </div>
       <div className="topbar__actions">
         {showInstall ? (
