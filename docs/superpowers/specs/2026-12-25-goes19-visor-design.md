@@ -2,12 +2,12 @@
 
 ## Objetivo
 
-App personal para ver secuencias animadas de imágenes satelitales GOES-19 publicadas por SENAMHI, por región, con línea de tiempo y zoom. Android (APK) ahora y web después desde el mismo código, sin backend ni nube. Diseño estilo iOS con tema claro y oscuro.
+App personal para ver secuencias animadas de imágenes satelitales GOES-19 (Canal 13 infrarrojo) del Perú, con línea de tiempo y zoom. PWA web responsive con diseño estilo iOS, tema claro y oscuro.
 
 ## Alcance
 
 - Productos (6): Perú `Per/PerC13CP`, Perú Norte `NPe/NPeC13CP`, Perú Centro `CPe/CPeC13CP`, Perú Sur `SPe/SPeC13CP`, Sudamérica `Sud/SudC13CP`, Planeta `Fdk/FdkC13CP`.
-- URL: `https://servicios.senamhi.gob.pe/api/remote-sensing/sat/G16D/{carpeta}/{prefijo}{YYYYMMDDHHmm}.jpg`; fecha/hora en UTC. En pantalla y GIF se muestra hora Perú (UTC-5).
+- URL: `https://goes19-peru.salvadormedina.workers.dev/PerC13CP{YYYYMMDDHHmm}.jpg`; fecha/hora en UTC. En pantalla y GIF se muestra hora Perú (UTC-5).
 - Modos: `3 horas` = 18 slots; `24 horas` = 144 slots. Ventana semiabierta `(fin - ventana, fin]`, cada 10 min. Por defecto `24 horas`.
 - Ventana actual: `fin` = ahora UTC redondeado hacia abajo a múltiplo de 10 min. Frames faltantes (404 o contenido no JPEG) se omiten. Error de red no es frame faltante: muestra error y Reintentar.
 - Reiniciar: vuelve a "ahora", recalcula la ventana, recarga lo faltante y salta al último frame disponible. Sale del modo fecha pasada.
@@ -41,7 +41,7 @@ Descartado: Kotlin nativo (web sería reescritura) y Flutter (toolchain más pes
 
 ```
 GOES-19                    [tema] [↻]
-Satélite · SENAMHI
+Canal 13 · Infrarrojo
 [Perú] [Norte] [Centro] [Sur] [Sudamérica] [Planeta]
 ┌─────────────────────────────────┐
 │  IMAGEN (fondo negro)           │
